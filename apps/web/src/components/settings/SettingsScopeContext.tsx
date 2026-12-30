@@ -15,6 +15,7 @@ import {
   useHiddenProfileEnvironmentIds,
 } from "../profiles/profileView";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
+import { useIsOrchestratorProject } from "../orchestrator/useOrchestrator";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
   applyPendingScopedWrites,
@@ -75,6 +76,7 @@ function useResolvedSettingsScope(
   allProfiles: boolean,
 ) {
   const groups = useSettingsProjectGroups();
+  const isOrchestratorProject = useIsOrchestratorProject();
   const catalogEntries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const { environments: orderedEnvironments } = useEnvironments();
   const environmentById = new Map(
@@ -124,7 +126,10 @@ function useResolvedSettingsScope(
     targets.find((candidate) => candidate.environmentId === selected.environment?.environmentId) ??
     targets[0] ??
     null;
-  const listedGroups = groups;
+  // The orchestrator is set on its own page, so the lists of projects to choose from leave it out.
+  const listedGroups = groups.filter(
+    (group) => !group.memberProjects.every((member) => isOrchestratorProject(member)),
+  );
   return {
     scope,
     groups,

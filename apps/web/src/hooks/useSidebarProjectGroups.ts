@@ -22,6 +22,7 @@ import { environmentProjects } from "../state/projects";
 import { environmentThreadShells } from "../state/threads";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { useClientSettings } from "./useSettings";
+import { useOrchestratorProjectKeys } from "../components/orchestrator/useOrchestrator";
 
 interface ProjectSortRankEntry {
   readonly physicalProjectKey: string;
@@ -167,7 +168,15 @@ export function sortLogicalProjectsByRanks<
 }
 
 export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<EnvironmentId>) {
-  const projects = useProjects();
+  const allProjects = useProjects();
+  const orchestratorProjectKeys = useOrchestratorProjectKeys();
+  // The orchestrator has its own sidebar entry, so it never shows as a project.
+  const projects =
+    orchestratorProjectKeys.size === 0
+      ? allProjects
+      : allProjects.filter(
+          (project) => !orchestratorProjectKeys.has(`${project.environmentId}:${project.id}`),
+        );
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const ranks = useProjectSortRanks(sortOrder, "visible");

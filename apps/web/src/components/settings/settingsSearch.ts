@@ -25,6 +25,7 @@ export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
   | "/settings/profiles"
+  | "/settings/orchestrator"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -137,6 +138,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
     context: "noun, settings page of archived threads",
   })`Archive`,
   "/settings/profiles": msg("Profiles"),
+  "/settings/orchestrator": msg("Orchestrator"),
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -163,6 +165,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       ...(typeof window !== "undefined" && window.desktopBridge?.profiles
         ? (["/settings/profiles"] as const)
         : []),
+      "/settings/orchestrator",
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
@@ -559,6 +562,12 @@ const SETTINGS_ROWS = [
     title: msg("Navigation entries"),
     to: "/settings/general",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+  },
+  {
+    id: "orchestrator",
+    title: msg("Orchestrator"),
+    to: "/settings/orchestrator",
+    searchTerms: [msg("main agent delegate tasks memory model effort provider")],
   },
   {
     id: "sidebar-usage-limits",
@@ -2142,6 +2151,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/about": null,
   "/settings/archived": "project-defaults",
   "/settings/profiles": null,
+  "/settings/orchestrator": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([

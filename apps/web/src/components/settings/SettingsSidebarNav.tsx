@@ -36,6 +36,7 @@ import {
   WrenchIcon,
   XIcon,
   UsersRoundIcon,
+  BrainCircuitIcon,
 } from "lucide-react";
 import { isHiddenSettingsPhrase } from "@t3tools/client-runtime/hidden-settings";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
@@ -131,6 +132,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
   "/settings/profiles": UsersRoundIcon,
+  "/settings/orchestrator": BrainCircuitIcon,
 };
 
 // Detail pages without a nav entry highlight the page that links to them.

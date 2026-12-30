@@ -38,6 +38,7 @@ import { Route as ChatSettingsScheduledTasksRouteImport } from './routes/_chat.s
 import { Route as ChatSettingsProvidersRouteImport } from './routes/_chat.settings.providers'
 import { Route as ChatSettingsProjectsRouteImport } from './routes/_chat.settings.projects'
 import { Route as ChatSettingsProfilesRouteImport } from './routes/_chat.settings.profiles'
+import { Route as ChatSettingsOrchestratorRouteImport } from './routes/_chat.settings.orchestrator'
 import { Route as ChatSettingsOpenSourceLicensesRouteImport } from './routes/_chat.settings.open-source-licenses'
 import { Route as ChatSettingsMaintenanceRouteImport } from './routes/_chat.settings.maintenance'
 import { Route as ChatSettingsLabsRouteImport } from './routes/_chat.settings.labs'
@@ -206,6 +207,12 @@ const ChatSettingsProfilesRoute = ChatSettingsProfilesRouteImport.update({
   path: '/profiles',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
+const ChatSettingsOrchestratorRoute =
+  ChatSettingsOrchestratorRouteImport.update({
+    id: '/orchestrator',
+    path: '/orchestrator',
+    getParentRoute: () => ChatSettingsRoute,
+  } as any)
 const ChatSettingsOpenSourceLicensesRoute =
   ChatSettingsOpenSourceLicensesRouteImport.update({
     id: '/open-source-licenses',
@@ -348,6 +355,7 @@ export interface FileRoutesByFullPath {
   '/settings/labs': typeof ChatSettingsLabsRoute
   '/settings/maintenance': typeof ChatSettingsMaintenanceRoute
   '/settings/open-source-licenses': typeof ChatSettingsOpenSourceLicensesRoute
+  '/settings/orchestrator': typeof ChatSettingsOrchestratorRoute
   '/settings/profiles': typeof ChatSettingsProfilesRoute
   '/settings/projects': typeof ChatSettingsProjectsRoute
   '/settings/providers': typeof ChatSettingsProvidersRoute
@@ -398,6 +406,7 @@ export interface FileRoutesByTo {
   '/settings/labs': typeof ChatSettingsLabsRoute
   '/settings/maintenance': typeof ChatSettingsMaintenanceRoute
   '/settings/open-source-licenses': typeof ChatSettingsOpenSourceLicensesRoute
+  '/settings/orchestrator': typeof ChatSettingsOrchestratorRoute
   '/settings/profiles': typeof ChatSettingsProfilesRoute
   '/settings/projects': typeof ChatSettingsProjectsRoute
   '/settings/providers': typeof ChatSettingsProvidersRoute
@@ -450,6 +459,7 @@ export interface FileRoutesById {
   '/_chat/settings/labs': typeof ChatSettingsLabsRoute
   '/_chat/settings/maintenance': typeof ChatSettingsMaintenanceRoute
   '/_chat/settings/open-source-licenses': typeof ChatSettingsOpenSourceLicensesRoute
+  '/_chat/settings/orchestrator': typeof ChatSettingsOrchestratorRoute
   '/_chat/settings/profiles': typeof ChatSettingsProfilesRoute
   '/_chat/settings/projects': typeof ChatSettingsProjectsRoute
   '/_chat/settings/providers': typeof ChatSettingsProvidersRoute
@@ -502,6 +512,7 @@ export interface FileRouteTypes {
     | '/settings/labs'
     | '/settings/maintenance'
     | '/settings/open-source-licenses'
+    | '/settings/orchestrator'
     | '/settings/profiles'
     | '/settings/projects'
     | '/settings/providers'
@@ -552,6 +563,7 @@ export interface FileRouteTypes {
     | '/settings/labs'
     | '/settings/maintenance'
     | '/settings/open-source-licenses'
+    | '/settings/orchestrator'
     | '/settings/profiles'
     | '/settings/projects'
     | '/settings/providers'
@@ -603,6 +615,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/labs'
     | '/_chat/settings/maintenance'
     | '/_chat/settings/open-source-licenses'
+    | '/_chat/settings/orchestrator'
     | '/_chat/settings/profiles'
     | '/_chat/settings/projects'
     | '/_chat/settings/providers'
@@ -837,6 +850,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsProfilesRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
+    '/_chat/settings/orchestrator': {
+      id: '/_chat/settings/orchestrator'
+      path: '/orchestrator'
+      fullPath: '/settings/orchestrator'
+      preLoaderRoute: typeof ChatSettingsOrchestratorRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
     '/_chat/settings/open-source-licenses': {
       id: '/_chat/settings/open-source-licenses'
       path: '/open-source-licenses'
@@ -998,6 +1018,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsLabsRoute: typeof ChatSettingsLabsRoute
   ChatSettingsMaintenanceRoute: typeof ChatSettingsMaintenanceRoute
   ChatSettingsOpenSourceLicensesRoute: typeof ChatSettingsOpenSourceLicensesRoute
+  ChatSettingsOrchestratorRoute: typeof ChatSettingsOrchestratorRoute
   ChatSettingsProfilesRoute: typeof ChatSettingsProfilesRoute
   ChatSettingsProjectsRoute: typeof ChatSettingsProjectsRoute
   ChatSettingsProvidersRoute: typeof ChatSettingsProvidersRoute
@@ -1030,6 +1051,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsLabsRoute: ChatSettingsLabsRoute,
   ChatSettingsMaintenanceRoute: ChatSettingsMaintenanceRoute,
   ChatSettingsOpenSourceLicensesRoute: ChatSettingsOpenSourceLicensesRoute,
+  ChatSettingsOrchestratorRoute: ChatSettingsOrchestratorRoute,
   ChatSettingsProfilesRoute: ChatSettingsProfilesRoute,
   ChatSettingsProjectsRoute: ChatSettingsProjectsRoute,
   ChatSettingsProvidersRoute: ChatSettingsProvidersRoute,
