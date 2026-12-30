@@ -333,6 +333,13 @@ export type AgentSessionSkipReason =
   | "outside-project"
   | "nothing-to-import";
 
+export interface ProjectTranscript {
+  readonly source: AgentSessionSource;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly filePath: string;
+  readonly lastActiveAtMs: number;
+}
+
 export class AgentSessionScanner extends Context.Service<
   AgentSessionScanner,
   {
@@ -340,7 +347,13 @@ export class AgentSessionScanner extends Context.Service<
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
+      /** Reads this transcript alone, however old it is. */
+      onlyFilePath?: string,
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
+    /** Every transcript of a project's folder and its linked worktrees, whatever its age. */
+    readonly projectTranscripts: (
+      workspaceRoot: string,
+    ) => Effect.Effect<ReadonlyArray<ProjectTranscript>, AgentSessionScanError>;
   }
 >()("t3/project/AgentSessionScanner") {}
 
@@ -2601,19 +2614,21 @@ export const make = Effect.gen(function* () {
   const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
     workspaceRoot: string,
     completedSources: ReadonlyArray<AgentSessionImportSource>,
+    onlyFilePath: string | undefined,
   ) {
     const { roots: explicitRoots } = yield* listProjects();
     const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
     const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
     if (
-      isExcludedProjectPath(root, explicitRoots) ||
-      isExcludedProjectPath(realRoot, explicitRoots, realT3Dirs)
+      onlyFilePath === undefined &&
+      (isExcludedProjectPath(root, explicitRoots) ||
+        isExcludedProjectPath(realRoot, explicitRoots, realT3Dirs))
     ) {
       return Stream.empty;
     }
     const rootIdentity = yield* directoryIdentity(root);
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-    const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
+    const cutoffMs = onlyFilePath === undefined ? nowMs - RECENT_THREAD_WINDOW_MS : 0;
 
     // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
     const cached = cachedCandidates;
@@ -2701,6 +2716,7 @@ export const make = Effect.gen(function* () {
 
       for (const transcript of candidate.transcripts) {
         if (
+          (onlyFilePath !== undefined && transcript.filePath !== onlyFilePath) ||
           transcript.mtimeMs === null ||
           transcript.mtimeMs < cutoffMs ||
           transcript.mtimeMs > nowMs
@@ -2965,9 +2981,55 @@ export const make = Effect.gen(function* () {
   const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
     workspaceRoot,
     completedSources = [],
-  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
+    onlyFilePath,
+  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources, onlyFilePath));
 
-  return AgentSessionScanner.of({ scan, recentThreads });
+  // The sidebar asks for each open project at once; they share one read of the session folders.
+  const sharedCandidates = yield* Effect.cachedWithTTL(
+    collectCandidates().pipe(
+      Effect.tap((collected) =>
+        Effect.sync(() => {
+          cachedCandidates = collected;
+        }),
+      ),
+    ),
+    "30 seconds",
+  );
+
+  const projectTranscripts = Effect.fn("AgentSessionScanner.projectTranscripts")(function* (
+    workspaceRoot: string,
+  ) {
+    const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
+    if (isT3OwnedPath(root) || isT3OwnedPath(yield* realPathOf(root), realT3Dirs)) return [];
+    const rootIdentity = yield* directoryIdentity(root);
+    const { candidates } = yield* sharedCandidates;
+    const located = candidates.flatMap((candidate) => {
+      const expanded = expandHomePath(candidate.cwd, homeDir);
+      return path.isAbsolute(expanded) ? [{ candidate, directory: path.resolve(expanded) }] : [];
+    });
+    const { roots: explicitRoots } = yield* listProjects();
+    const projects = yield* resolveDirectoryProjects(
+      located.map(({ directory }) => directory),
+      explicitRoots,
+    );
+    const transcripts: Array<ProjectTranscript> = [];
+    for (const { candidate, directory } of located) {
+      if (
+        projects.get(directory)?.key !== rootIdentity &&
+        (yield* directoryIdentity(directory)) !== rootIdentity
+      ) {
+        continue;
+      }
+      for (const { filePath, mtimeMs } of candidate.transcripts) {
+        if (mtimeMs === null) continue;
+        const { source, providerInstanceId } = candidate;
+        transcripts.push({ source, providerInstanceId, filePath, lastActiveAtMs: mtimeMs });
+      }
+    }
+    return transcripts;
+  });
+
+  return AgentSessionScanner.of({ scan, recentThreads, projectTranscripts });
 });
 
 export const layer = Layer.effect(AgentSessionScanner, make).pipe(

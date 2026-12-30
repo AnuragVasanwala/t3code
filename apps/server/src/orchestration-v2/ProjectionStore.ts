@@ -111,6 +111,7 @@ import {
 } from "@t3tools/shared/orchestrationV2Timeline";
 import {
   deriveBlockedOnThreadWait,
+  deriveCurrentActivity,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1973,6 +1974,12 @@ type SettlementThreadRow = Pick<
   readonly latest_resuming_message_at: string | null;
 };
 
+type ShellOpenTextRow = {
+  readonly thread_id: string;
+  readonly type: "assistant_message" | "reasoning";
+  readonly ordinal: number;
+};
+
 type ShellItemCountRow = {
   readonly thread_id: string;
   readonly item_count: number;
@@ -2552,7 +2559,13 @@ function pendingRuntimeRequestSummary(
 function secretRequestAsPendingInput(
   item: OrchestrationV2TurnItem | null,
 ): OrchestrationV2PendingRuntimeRequestSummary | null {
-  if ((item?.type !== "secret_request" && item?.type !== "link_request") || item.nodeId === null)
+  if (
+    (item?.type !== "secret_request" &&
+      item?.type !== "link_request" &&
+      item?.type !== "session_request" &&
+      item?.type !== "agent_message") ||
+    item.nodeId === null
+  )
     return null;
   return {
     id: RuntimeRequestId.make(item.id),
@@ -2575,7 +2588,9 @@ const waitsOnUser = (
   latestUserAuthoredMessageAt: DateTime.Utc | null,
   latestCompletedRunRequestedAt: DateTime.Utc | null,
 ) =>
-  (item.type === "link_request" &&
+  ((item.type === "link_request" ||
+    item.type === "session_request" ||
+    (item.type === "agent_message" && item.delivery === "held-limit")) &&
     linkCardStillAsks(item, latestUserAuthoredMessageAt) &&
     linkCardStillAsks(item, latestCompletedRunRequestedAt)) ||
   (item.type === "secret_request" && item.runId !== null && liveRunIds.has(item.runId));
@@ -2759,6 +2774,7 @@ export function threadShellFromProjection(
       latestRun?.status === "completed" && latestRun.permissionDenied === true,
     activeRunId: activeRun?.id ?? null,
     blockedOnThreadWait: deriveBlockedOnThreadWait({ activeRun, turnItems: projection.turnItems }),
+    currentActivity: deriveCurrentActivity({ activeRun, turnItems: projection.turnItems }),
     // Every run, silent and held ones too, as ThreadHandoff.start checks them.
     ...(projection.runs.some((run) =>
       ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some((status) => status === run.status),
@@ -2969,6 +2985,7 @@ type ShellThreadState = {
   readonly latestRunPermissionDenied: boolean;
   readonly activeRunId: RunId | null;
   readonly blockedOnThreadWait: boolean;
+  readonly currentActivity: OrchestrationV2ThreadShell["currentActivity"];
   readonly handoffBlocked: boolean;
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
@@ -3067,6 +3084,7 @@ function shellFromState(input: {
     latestRunPermissionDenied: input.state.latestRunPermissionDenied,
     activeRunId: input.state.activeRunId,
     blockedOnThreadWait: input.state.blockedOnThreadWait,
+    currentActivity: input.state.currentActivity,
     ...(input.state.handoffBlocked ? { handoffBlocked: true as const } : {}),
     activityRunStatus: input.state.activityRunStatus,
     activityRunStartedAt: input.state.activityRunStartedAt,
@@ -13469,11 +13487,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     )`;
     const latestUserMessageAt = latestUserMessage(false);
     const latestUserAuthoredMessageAt = latestUserMessage(true);
+    // Read through the index of open items: the one for waiting link cards has no session cards.
     const linkReplyAt = sql`CASE WHEN EXISTS (
       SELECT 1 FROM orchestration_v2_projection_turn_items link
-        INDEXED BY orchestration_v2_projection_turn_items_waiting_link_idx
+        INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
       WHERE link.thread_id = t.thread_id
-        AND link.type = 'link_request' AND link.status = 'waiting'
+        AND link.status IN ('pending', 'running', 'waiting')
+        AND link.type IN ('link_request', 'session_request', 'agent_message') AND link.status = 'waiting'
     ) THEN ${latestUserAuthoredMessageAt} END`;
 
     const selectShellThreadRows = (
@@ -13604,9 +13624,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               (
                 SELECT link.payload_json
                 FROM orchestration_v2_projection_turn_items link
-                  INDEXED BY orchestration_v2_projection_turn_items_waiting_link_idx
+                  INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
                 WHERE link.thread_id = t.thread_id
-                  AND link.type = 'link_request' AND link.status = 'waiting'
+                  AND link.status IN ('pending', 'running', 'waiting')
+                  AND link.type IN ('link_request', 'session_request', 'agent_message') AND link.status = 'waiting'
                   -- linkCardStillAsks: a later completed run has moved past the card.
                   AND NOT EXISTS (
                     SELECT 1 FROM orchestration_v2_projection_runs later
@@ -13790,6 +13811,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         FROM orchestration_v2_projection_thread_item_counts totals
         WHERE totals.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
       `;
+
+    // The newest open text of each running run. Its body can be long, so only its kind is read.
+    const selectShellOpenText = (activeRunIds: ReadonlyArray<string>) => sql<ShellOpenTextRow>`
+      SELECT i.thread_id, i.type, MAX(i.ordinal) AS ordinal
+      FROM (SELECT DISTINCT value FROM json_each(${encodeIdList(activeRunIds)})) active
+      CROSS JOIN orchestration_v2_projection_runs active_run ON active_run.run_id = active.value
+      CROSS JOIN orchestration_v2_projection_turn_items i
+        INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
+        ON i.thread_id = active_run.thread_id AND i.run_id = active_run.run_id
+      WHERE i.status IN ('pending', 'running', 'waiting')
+        AND i.type IN ('assistant_message', 'reasoning')
+        AND i.status = 'running'
+      GROUP BY i.thread_id
+    `;
 
     const selectShellProviderThreadRows = (threadIds?: ReadonlyArray<ThreadId>) =>
       threadIds === undefined
@@ -14069,9 +14104,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               )
               AND NOT EXISTS (
                 SELECT 1 FROM orchestration_v2_projection_turn_items link
-                  INDEXED BY orchestration_v2_projection_turn_items_waiting_link_idx
+                  INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
                 WHERE link.thread_id = t.thread_id
-                  AND link.type = 'link_request' AND link.status = 'waiting'
+                  AND link.status IN ('pending', 'running', 'waiting')
+                  AND link.type IN ('link_request', 'session_request', 'agent_message') AND link.status = 'waiting'
                   -- linkCardStillAsks: once the user writes or a later run completes after the
                   -- card, it stops asking.
                   AND NOT EXISTS (
@@ -14291,6 +14327,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       /* Runs once per shell row; the enclosing snapshot or thread read owns the span. */
       Effect.fnUntraced(function* (input: {
         readonly row: ShellThreadRow;
+        readonly openText?: ShellOpenTextRow | undefined;
         readonly itemCount: number;
         readonly providerThreadsByThreadId: ReadonlyMap<
           ThreadId,
@@ -14302,6 +14339,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         >;
       }) {
         const { row, itemCount, providerThreadsByThreadId, pendingTurnItemsByThreadId } = input;
+        const activeRun =
+          row.active_run_id === null || row.active_run_status !== "running"
+            ? null
+            : { id: RunId.make(row.active_run_id), status: "running" as const };
         const thread = yield* decodeThreadRow(row);
         const latestUserAuthoredMessageAt =
           row.latest_user_authored_message_at === null
@@ -14318,7 +14359,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           .filter((item) => item !== null)
           .filter(
             (item) =>
-              item.type !== "link_request" || linkCardStillAsks(item, latestUserAuthoredMessageAt),
+              item.type === "secret_request" ||
+              linkCardStillAsks(item, latestUserAuthoredMessageAt),
           );
         let pendingRuntimeRequest =
           row.pending_request_payload_json !== null
@@ -14443,6 +14485,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 : { id: RunId.make(row.active_run_id), status: "running" },
             turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
           }),
+          currentActivity: deriveCurrentActivity({
+            activeRun,
+            turnItems: [
+              ...(pendingTurnItemsByThreadId.get(thread.id) ?? []),
+              ...(input.openText && activeRun
+                ? [{ ...input.openText, runId: activeRun.id, status: "running" as const }]
+                : []),
+            ],
+          }),
           handoffBlocked: row.handoff_blocked === 1,
           ...shellActivity(row),
           ...threadErrorSummary(
@@ -14530,6 +14581,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         forkRows,
         runRows: forkRows.length === 0 ? [] : yield* selectShellForkRuns(forkRows),
         shellItemCountRows: yield* selectShellItemCounts(threadIds),
+        openTextRows: activeRunIds.length === 0 ? [] : yield* selectShellOpenText(activeRunIds),
         providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
         pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
       };
@@ -14543,12 +14595,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const itemCounts = new Map(
         rows.shellItemCountRows.map((row) => [row.thread_id, row.item_count]),
       );
+      const openText = new Map(rows.openTextRows.map((row) => [row.thread_id, row]));
       const background = yield* pendingBackgroundDataByThreadId(rows);
       const shells: Array<OrchestrationV2ThreadShell> = [];
       for (const row of rows.threadRows) {
         const state = yield* shellThreadStateFromRow({
           row,
           itemCount: itemCounts.get(row.thread_id) ?? 0,
+          openText: openText.get(row.thread_id),
           ...background,
         });
         let visibleItemCount = state.itemCount;
@@ -14757,8 +14811,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND item.status NOT IN ('completed', 'interrupted', 'failed', 'cancelled')
       )
       OR t.thread_id IN (
-        SELECT link_request.thread_id FROM orchestration_v2_projection_turn_items link_request
-        WHERE link_request.type = 'link_request' AND link_request.status = 'waiting'
+        SELECT card.thread_id FROM orchestration_v2_projection_turn_items card
+          INDEXED BY orchestration_v2_projection_turn_items_active_run_idx
+        WHERE card.status IN ('pending', 'running', 'waiting')
+          AND card.type IN ('link_request', 'session_request', 'agent_message') AND card.status = 'waiting'
       )
       OR t.thread_id IN (${runlessWorkThreadIds})
       OR t.thread_id IN (
