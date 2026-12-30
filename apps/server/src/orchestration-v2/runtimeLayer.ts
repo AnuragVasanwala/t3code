@@ -16,6 +16,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
+import * as ProjectSessions from "../project/ProjectSessions.ts";
 import * as AgentSessionScanner from "../project/AgentSessionScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -276,6 +277,21 @@ const layerAgentSessionImporterProvided = AgentSessionImporter.layer.pipe(
   ),
 );
 
+const layerProjectSessionsProvided = ProjectSessions.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerAgentSessionScannerProvided,
+      layerAgentSessionImporterProvided,
+      layerProjectService,
+      layerOrchestratorProvided,
+      layerEventSink,
+      IdAllocator.layer,
+      ThreadCommandExecutor.layer,
+      layerProjectionMaintenanceProvided,
+    ),
+  ),
+);
+
 const layerThreadManagementProvided = ThreadManagementService.layerWithLegacyImporter.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -463,6 +479,7 @@ export const layerProduction = Layer.mergeAll(
   ),
   layerAgentSessionScannerProvided,
   layerAgentSessionImporterProvided,
+  layerProjectSessionsProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
   Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),

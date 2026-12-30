@@ -389,6 +389,7 @@ const makeImporter = Effect.fn(function* (
             AgentSessionScanner.AgentSessionScanner.of({
               scan: Effect.die("unused in AgentSessionImporter tests"),
               recentThreads: () => Stream.fromIterable(candidates),
+              projectTranscripts: () => Effect.succeed([]),
             }),
           ),
           Layer.succeed(

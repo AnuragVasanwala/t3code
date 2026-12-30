@@ -229,7 +229,10 @@ const handlers = {
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          return yield* service.sendToThread(scope, input);
+          return yield* McpInvocationContext.guardedAgentSend(
+            input.threadId,
+            service.sendToThread(scope, input),
+          );
         }),
     ),
     // There the thread's parent is here, so only this side can make a follow-up a task.

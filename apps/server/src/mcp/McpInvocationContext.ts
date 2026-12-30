@@ -19,6 +19,8 @@ import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
 
+import type { AgentMessages } from "../agentMessages/AgentMessages.ts";
+
 const ALL_MCP_CAPABILITIES = [
   "preview",
   "orchestration",
@@ -178,6 +180,10 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** True for the orchestrator's own agent; `/mcp` reads it per request. */
+  readonly orchestrator?: boolean;
+  /** Set while Labs → Agent messages is on here; `/mcp` reads it per request. */
+  readonly agentMessages?: Pick<AgentMessages["Service"], "guarded"> | undefined;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -273,6 +279,35 @@ export const hiddenWhileLinksOff = (): boolean => {
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.linkedEnvironments !== false;
 };
+
+/** `McpSchema.EnabledWhen` for tools of the orchestrator's agent alone. The handler checks it again. */
+export const onlyForOrchestrator = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.orchestrator === true;
+};
+
+/** `McpSchema.EnabledWhen` for messages between agents. The handler checks it again. */
+export const hiddenWhileAgentMessagesOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return (
+    scope?.agentMessages !== undefined &&
+    scope.thread !== undefined &&
+    scope.thread.subagent !== true
+  );
+};
+
+/**
+ * Runs `send`, a message or answer the calling agent gives to another thread, under the limits of
+ * Agent messages while that is on.
+ */
+export const guardedAgentSend = <A, E, R>(target: ThreadId, send: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(McpInvocationContext, (scope): Effect.Effect<A, E | OrchestratorMcpFailure, R> =>
+    scope.agentMessages === undefined || scope.thread === undefined
+      ? send
+      : scope.agentMessages.guarded(scope.thread.threadId, target, send),
+  );
 
 /** `McpSchema.EnabledWhen` for thread group tools. Discovery only: the handler refuses the call too. */
 export const hiddenWhileThreadGroupsOff = (): boolean => {

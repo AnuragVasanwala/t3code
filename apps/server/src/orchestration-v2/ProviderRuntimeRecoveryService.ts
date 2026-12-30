@@ -1036,6 +1036,8 @@ export const make = Effect.gen(function* () {
             // So does a feedback card, answered from what it recorded.
             candidate.type !== "feedback_request" &&
             candidate.type !== "handoff_request" &&
+            candidate.type !== "session_request" &&
+            candidate.type !== "agent_message" &&
             // The orchestrator sends a steer or result the provider never reported reading again.
             !isUnreadSteer(candidate) &&
             !isDelegatedResultItem(candidate) &&

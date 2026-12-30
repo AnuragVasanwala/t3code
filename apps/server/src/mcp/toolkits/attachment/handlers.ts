@@ -159,8 +159,11 @@ export const layer = McpToolAccess.toLayer(
               createdBy: "agent",
               creationSource: "mcp",
             }).pipe(
+              (send) => McpInvocationContext.guardedAgentSend(projection.thread.id, send),
               Effect.mapError((error) => {
                 switch (error._tag) {
+                  case "OrchestratorMcpFailure":
+                    return error;
                   case "AttachmentSendConflictError":
                     return new OrchestratorMcpFailure({
                       code: "invalid_request",
