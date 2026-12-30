@@ -375,6 +375,14 @@ export const WorkflowAnswerInput = Schema.Struct({
 
 export const WorkflowRunResumeInput = Schema.Struct({ runId: Schema.String });
 
+/** Start a run by hand. A second start with the same key is the same run. */
+export const WorkflowRunStartInput = Schema.Struct({
+  workflow: Schema.String,
+  input: Schema.Json,
+  idempotencyKey: Schema.String,
+});
+export const WorkflowRunStartResult = Schema.Struct({ runId: Schema.String });
+
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,
   reason: Schema.optional(Schema.String),

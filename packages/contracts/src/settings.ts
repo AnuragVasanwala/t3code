@@ -27,6 +27,10 @@ import {
   TrimmedString,
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
+import {
+  AgentMessagesUnattendedLimit,
+  DEFAULT_AGENT_MESSAGES_UNATTENDED_LIMIT,
+} from "./agentMessages.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
@@ -1684,6 +1688,12 @@ export const ServerSettings = Schema.Struct({
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Labs: agents message each other by agent id. Off hides the tools and refuses messages from other profiles. */
+  agentMessagesEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Messages agents exchange since the user last stepped in, before the app holds the next one and asks. */
+  agentMessagesUnattendedLimit: AgentMessagesUnattendedLimit.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENT_MESSAGES_UNATTENDED_LIMIT)),
+  ),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT)),
@@ -2464,6 +2474,8 @@ export const ServerSettingsPatch = Schema.Struct({
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
+  agentMessagesEnabled: Schema.optionalKey(Schema.Boolean),
+  agentMessagesUnattendedLimit: Schema.optionalKey(AgentMessagesUnattendedLimit),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),

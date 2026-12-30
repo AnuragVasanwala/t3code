@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { SnapShotSource } from "./chatAttachment.ts";
 
+import { AgentMessageAttribution } from "./agentMessages.ts";
 import { AssistantCitation } from "./assistantCitations.ts";
 import {
   EnvironmentId,
@@ -331,6 +332,8 @@ export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
+  /** Counts only on a message an agent created. */
+  agent: Schema.optional(AgentMessageAttribution),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),
