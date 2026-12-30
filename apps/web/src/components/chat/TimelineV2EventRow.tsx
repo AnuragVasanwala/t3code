@@ -7,6 +7,9 @@ import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { SentAgentMessageCard } from "./AgentMessageCard";
+import { SessionRequestCard } from "./SessionRequestCard";
+import { AgentMessageText } from "./TimelineUserMessageRow";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
@@ -61,6 +64,26 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   if (item.type === "feedback_request") {
     return (
       <FeedbackRequestCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        visibility={visibility}
+      />
+    );
+  }
+  if (item.type === "agent_message") {
+    return (
+      <SentAgentMessageCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        visibility={visibility}
+      >
+        <AgentMessageText text={item.message} markdownCwd={ctx.markdownCwd} />
+      </SentAgentMessageCard>
+    );
+  }
+  if (item.type === "session_request") {
+    return (
+      <SessionRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}

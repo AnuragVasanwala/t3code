@@ -2,6 +2,7 @@ import {
   composerRequiresModifier,
   composerShortcutEmpty,
 } from "@t3tools/client-runtime/composer-shortcut-context";
+import { useIsOrchestratorProject } from "./orchestrator/useOrchestrator";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -413,6 +414,7 @@ import {
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
+import { ThreadUsageMeter } from "./chat/ThreadUsageMeter";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -2075,6 +2077,9 @@ export default function ChatView(props: ChatViewProps) {
     environmentById.get(openInEnvironmentId)?.serverConfig?.availableEditors ?? [];
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const remoteOpenState = useRemoteOpenState(openInEnvironmentId);
+  // The orchestrator's folder holds its notes, not code, so it has no project scripts to offer.
+  const isOrchestratorProject = useIsOrchestratorProject();
+  const activeProjectIsOrchestrator = activeProject != null && isOrchestratorProject(activeProject);
   const showOpenInPicker = shouldShowOpenInPicker({
     activeProjectName: activeProject?.title,
     activeThreadEnvironmentId: openInEnvironmentId,
@@ -4558,6 +4563,19 @@ export default function ChatView(props: ChatViewProps) {
                                 onPromptEdit={prepareWorktreeOnEdit}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
+                                usageMeter={
+                                  <ThreadUsageMeter
+                                    environmentId={environmentId}
+                                    threadId={isServerThread ? threadId : null}
+                                    providerInstanceId={activeProviderInstanceId}
+                                    model={activeUsageModel}
+                                    sources={
+                                      serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES
+                                    }
+                                    contextWindow={activeContextWindow}
+                                    cwd={activeProject?.workspaceRoot ?? null}
+                                  />
+                                }
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={
                                   serverConfig?.environment.capabilities
@@ -4856,7 +4874,9 @@ export default function ChatView(props: ChatViewProps) {
                   {...(draftId ? { draftId } : {})}
                   composerDraftTarget={composerDraftTarget}
                   activeProjectName={activeProject?.title}
-                  activeProjectScripts={activeProject ? activeProjectScripts : undefined}
+                  activeProjectScripts={
+                    activeProject && !activeProjectIsOrchestrator ? activeProjectScripts : undefined
+                  }
                   preferredScriptId={
                     activeProject ? (lastInvokedScriptByProjectId[activeProject.id] ?? null) : null
                   }

@@ -23,10 +23,13 @@ import {
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { EnhancedAnimationsSetting } from "./EnhancedAnimationsSetting";
+import { EnhancedColorsSetting, SidebarIconSizeSetting } from "./SidebarIconSizeSetting";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
+import { CodeContrastSetting, FileIconsSetting } from "./ThemeDetailSettings";
 import {
   SettingResetButton,
   SettingsPageContainer,
@@ -224,6 +227,12 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+
+        <CodeContrastSetting />
+        <FileIconsSetting />
+        <SidebarIconSizeSetting />
+        <EnhancedColorsSetting />
+        <EnhancedAnimationsSetting />
 
         <SettingsRow
           {...searchableSetting("setting-glass-opacity")}

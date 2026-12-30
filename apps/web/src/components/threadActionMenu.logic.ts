@@ -24,6 +24,7 @@ export type ThreadActionMenuId =
   | "unsnooze"
   | GroupMenuId
   | "rename"
+  | "change-icon"
   | "regenerate-title"
   | "mark-unread"
   | "organize"
@@ -36,6 +37,7 @@ export type ThreadActionMenuId =
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
+  | "copy-agent-id"
   | "archive"
   | "delete";
 
@@ -117,6 +119,8 @@ export interface ThreadActionMenuState {
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
   readonly branch: string | null;
+  /** The id other agents reach the thread by, while they can. */
+  readonly agentId?: string | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
@@ -178,6 +182,9 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
+    "copy-agent-id",
+    // A thread's icon is kept on this device.
+    "change-icon",
   ].includes(action);
 }
 
@@ -295,11 +302,14 @@ function snoozeChildren(
 
 /** Thread identifiers first, then workspace details. */
 function copyChildren(
-  branch: string | null,
+  { branch, agentId }: Pick<ThreadActionMenuState, "branch" | "agentId">,
   resolve: MessageResolver,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   return [
     { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
+    ...(agentId
+      ? [{ id: "copy-agent-id" as const, label: resolve(msg("Agent ID")), icon: "at-sign" }]
+      : []),
     ...(branch
       ? [
           {
@@ -475,6 +485,7 @@ export function buildSidebarThreadMenuItems(
         label: resolve(msg("Rename…")),
         disabled: state.canRename === false,
       },
+      { id: "change-icon" as const, label: resolve(msg("Change icon…")) },
       ...(state.supports.titleRegeneration
         ? [
             {
@@ -517,7 +528,7 @@ export function buildSidebarThreadMenuItems(
       {
         id: "copy",
         label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
-        children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
+        children: copyChildren(state, resolve).map(({ icon: _icon, ...child }) => child),
       },
     ],
     [
@@ -690,7 +701,7 @@ export function buildThreadActionMenuItems(
       id: "copy",
       label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
       icon: "copy",
-      children: copyChildren(state.branch, resolve),
+      children: copyChildren(state, resolve),
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
     {

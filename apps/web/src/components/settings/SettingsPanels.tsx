@@ -7,6 +7,7 @@ import { NotificationSettings } from "./NotificationSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { SidebarUsageLimitsSetting } from "./SidebarIconSizeSetting";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
@@ -956,6 +957,7 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection {...subsection("sidebar")}>
         <SidebarNavigationSettings />
+        <SidebarUsageLimitsSetting />
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}

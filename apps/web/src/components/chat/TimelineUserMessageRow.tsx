@@ -3,9 +3,11 @@ import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { receivedAgentMessage } from "@t3tools/client-runtime/agent-message";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
+import type { AgentMessageAttribution } from "@t3tools/contracts/agentMessages";
 import {
   type EnvironmentId,
   type MessageId,
@@ -71,6 +73,7 @@ import {
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
+import { ReceivedAgentMessageCard } from "./AgentMessageCard";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -428,13 +431,67 @@ function UserVideoAttachment({
   );
 }
 
+/** An agent's words, folded like a user message when they are long. */
+export function AgentMessageText(props: {
+  readonly text: string;
+  readonly markdownCwd: string | undefined;
+}) {
+  const ctx = use(TimelineRowCtx);
+  return (
+    <CollapsibleUserMessageBody
+      text={props.text}
+      quotes={NO_FILE_QUOTES}
+      renderContextReference={contextReferenceLabel}
+      skills={ctx.skills}
+      markdownCwd={props.markdownCwd}
+    />
+  );
+}
+
+const NO_FILE_QUOTES: ReturnType<typeof splitUserMessageFileQuotes>["quotes"] = [];
+const contextReferenceLabel = (reference: ChatMarkdownContextReference) => reference.label;
+
+function AgentMessageRow(props: {
+  readonly row: Extract<TimelineRow, { kind: "message" }>;
+  readonly message: AgentMessageAttribution;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const { row } = props;
+  return (
+    <div className="min-w-0" data-user-message-attribution="agent">
+      <ReceivedAgentMessageCard
+        message={props.message}
+        actions={
+          <div className="flex shrink-0 items-center gap-0.5">
+            <TimelineRowTimestamp
+              createdAt={row.message.createdAt}
+              timestampFormat={ctx.timestampFormat}
+              alwaysVisible
+            />
+            {typeof row.revertTurnCount === "number" ? (
+              <RevertUserMessageButton turnCount={row.revertTurnCount} messageId={row.message.id} />
+            ) : null}
+            <MessageCopyButton text={row.message.text} variant="ghost" />
+          </div>
+        }
+      >
+        {/* Its file paths are the other project's, so they must not open files here. */}
+        <AgentMessageText text={row.message.text} markdownCwd={undefined} />
+      </ReceivedAgentMessageCard>
+    </div>
+  );
+}
+
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const item = row.projectedItem?.item;
   const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
   const note = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  const agentMessage = receivedAgentMessage(row.message);
   const specialRow =
-    ctx.workflowOpening?.messageId === row.message.id ? (
+    agentMessage !== null ? (
+      <AgentMessageRow row={row} message={agentMessage} />
+    ) : ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
         opening={ctx.workflowOpening}
         environmentId={ctx.activeThreadEnvironmentId}

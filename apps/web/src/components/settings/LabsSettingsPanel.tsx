@@ -6,6 +6,10 @@ import { useAuth } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
 import { TriangleAlertIcon, XIcon } from "lucide-react";
 import { hiddenSettingInUse, hiddenSettingsVisible } from "@t3tools/client-runtime/hidden-settings";
+import {
+  DEFAULT_AGENT_MESSAGES_UNATTENDED_LIMIT,
+  MAX_AGENT_MESSAGES_UNATTENDED_LIMIT,
+} from "@t3tools/contracts/agentMessages";
 import { T, useGT, useMessages } from "gt-react";
 
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
@@ -19,11 +23,22 @@ import { isMacPlatform } from "~/lib/utils";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
+import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Switch } from "../ui/switch";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { ScopedSwitch } from "./ScopedSwitch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingResetButton,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import {
+  useScopedSettings,
+  useScopedSettingsMixed,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { hasDesktopNotifications, hasNotificationSound } from "~/threadNotifications";
@@ -41,6 +56,8 @@ export function LabsSettingsPanel() {
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />
+        <AgentMessagesRow />
+        <AgentMessagesLimitRow />
         <BackgroundCompactionRow />
         {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
         <DeleteOldToolCallsRow />
@@ -317,6 +334,84 @@ function WorkflowsRow() {
           onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
           aria-label={gt`Workflows`}
         />
+      }
+    />
+  );
+}
+
+const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
+
+function AgentMessagesRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("agent-messages")}
+      settingKeys={["agentMessagesEnabled"]}
+      description={gt`Agents can find each other and send text by agent ID, also between profiles that have this on. Each thread shows its agent ID at the top. An agent that needs your decision waits for you and gets no messages until you decide.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["agentMessagesEnabled"]}
+          checked={settings.agentMessagesEnabled}
+          onCheckedChange={(checked) => updateSettings({ agentMessagesEnabled: Boolean(checked) })}
+          aria-label={gt`Messages between agents`}
+        />
+      }
+    />
+  );
+}
+
+function AgentMessagesLimitRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["agentMessagesUnattendedLimit"]);
+  const gt = useGT();
+  if (!settings.agentMessagesEnabled) return null;
+  const limit = settings.agentMessagesUnattendedLimit;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("agent-messages-limit")}
+      settingKeys={["agentMessagesUnattendedLimit"]}
+      description={gt`How many messages agents may exchange before the app holds the next one and asks you. Writing to one of the agents starts its count again.`}
+      resetAction={
+        mixed || limit !== DEFAULT_AGENT_MESSAGES_UNATTENDED_LIMIT ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset messages without you to default`}
+            onClick={() =>
+              updateSettings({
+                agentMessagesUnattendedLimit: DEFAULT_AGENT_MESSAGES_UNATTENDED_LIMIT,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="w-24">
+          <NumberField
+            value={mixed ? null : limit}
+            min={1}
+            max={MAX_AGENT_MESSAGES_UNATTENDED_LIMIT}
+            format={NO_GROUPING}
+            size="sm"
+            onValueCommitted={(value) => {
+              if (value === null || !Number.isInteger(value) || (!mixed && value === limit)) return;
+              updateSettings({ agentMessagesUnattendedLimit: value });
+            }}
+          >
+            <NumberFieldGroup>
+              <NumberFieldInput
+                aria-label={gt`Messages without you`}
+                placeholder={mixed ? gt`Mixed` : undefined}
+                onKeyDown={commitNumberFieldOnEnter}
+              />
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
       }
     />
   );

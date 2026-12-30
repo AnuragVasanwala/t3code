@@ -733,6 +733,22 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
   },
   {
+    id: "agent-messages",
+    title: msg("Messages between agents"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta agent id talk to each other pass data mcp tool send text profiles")],
+  },
+  {
+    id: "agent-messages-limit",
+    title: msg("Messages without you"),
+    to: "/settings/labs",
+    // Shown only while agent messages are on, so search lands on the switch that turns them on.
+    targetId: "agent-messages",
+    scope: "environment-defaults",
+    searchTerms: [msg("agent messages limit cap maximum unattended guard rail ask me")],
+  },
+  {
     id: "background-compaction-beta",
     title: msg("Background compaction"),
     to: "/settings/labs",
