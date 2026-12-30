@@ -57,6 +57,8 @@ import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from 
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
+import { OrchestratorIcon } from "../orchestrator/OrchestratorIcon";
+import { useIsOrchestratorProject } from "../orchestrator/useOrchestrator";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
 
@@ -138,6 +140,7 @@ export function DraftHeroHeadline({
             project.environmentId === activeProjectRef.environmentId &&
             project.id === activeProjectRef.projectId,
         ) ?? null);
+  const isOrchestratorProject = useIsOrchestratorProject();
   const resolvedProjectTitle = activeProject
     ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
     : activeProjectTitle;
@@ -245,6 +248,23 @@ export function DraftHeroHeadline({
         serverVersion={environment?.serverConfig?.environment.serverVersion ?? null}
         connected={environment?.connection.phase === "connected"}
       />
+    );
+  }
+
+  if (activeProject !== null && isOrchestratorProject(activeProject)) {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+        <h1 className="flex w-full items-center justify-center gap-3 text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
+          <OrchestratorIcon className="size-7" />
+          <T>What should the orchestrator do?</T>
+        </h1>
+        <p className="mt-2 max-w-xl text-center text-muted-foreground text-sm">
+          <T>
+            It knows this profile's projects and threads, starts or continues work in them, and
+            reports back here.
+          </T>
+        </p>
+      </div>
     );
   }
 

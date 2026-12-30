@@ -1,4 +1,5 @@
 import { RouterProvider } from "@tanstack/react-router";
+import "./bundledThemes/iconColors";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
 import { useGT, useMessages } from "gt-react";

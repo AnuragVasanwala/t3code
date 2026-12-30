@@ -67,6 +67,7 @@ import {
 } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
 import { ProjectPinButton } from "../ProjectPinButton";
+import { useActiveProfileEnvironmentId } from "../profiles/profileView";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
   Menu,
@@ -219,8 +220,20 @@ export function UsagePage() {
   const refreshingRef = useRef(false);
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
-  const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
-    useState<ReadonlySet<EnvironmentId> | null>(null);
+  // Opens on the shown profile, whose sign-ins are its own; the filter can widen it.
+  const profileEnvironmentId = useActiveProfileEnvironmentId();
+  const [environmentChoice, setEnvironmentChoice] = useState<{
+    readonly profile: EnvironmentId | null;
+    readonly ids: ReadonlySet<EnvironmentId> | null;
+  } | null>(null);
+  const profileEnvironmentIds =
+    profileEnvironmentId === null ? null : new Set([profileEnvironmentId]);
+  const selectedEnvironmentIds =
+    environmentChoice !== null && environmentChoice.profile === profileEnvironmentId
+      ? environmentChoice.ids
+      : profileEnvironmentIds;
+  const setSelectedEnvironmentIds = (ids: ReadonlySet<EnvironmentId> | null) =>
+    setEnvironmentChoice({ profile: profileEnvironmentId, ids });
   const hiddenProviders = new Set(preferences.hiddenProviders);
   const { days: windowDays, window } = windowSelection;
   const isPast24Hours = windowDays === 1;

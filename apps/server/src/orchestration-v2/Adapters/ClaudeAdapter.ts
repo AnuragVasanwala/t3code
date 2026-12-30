@@ -169,6 +169,7 @@ import {
   type OrchestrationV2WebSearchResult,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
+import type { ProviderCommandOutput } from "@t3tools/contracts/providerCommandOutput";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   ProviderApprovalDecision,
@@ -220,6 +221,7 @@ import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as McpGateway from "../../mcp/McpGateway.ts";
 import { prepareClaudeStdio } from "./ClaudeStdio.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
+import { claudeCommandOutput } from "./claudeCommandOutput.ts";
 import {
   claudeProgramReader,
   claudeProgramWasReplaced,
@@ -3422,6 +3424,8 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_project_list",
   "mcp__t3-code__t3_project_read",
   "mcp__t3-code__t3_thread_search",
+  "mcp__t3-code__t3_session_search",
+  "mcp__t3-code__t3_agent_list",
   "mcp__t3-code__t3_preview_list",
   "mcp__t3-code__t3_environment_read",
   "mcp__t3-code__t3_environment_links",
@@ -6378,6 +6382,7 @@ function buildAssistantArtifacts(input: {
   // A streamed message keeps its first timestamp across updates.
   readonly createdAt?: DateTime.Utc;
   readonly finalAnswer?: boolean;
+  readonly commandOutput?: ProviderCommandOutput | undefined;
 }): {
   readonly node: OrchestrationV2ExecutionNode;
   readonly message: OrchestrationV2ConversationMessage;
@@ -6453,6 +6458,7 @@ function buildAssistantArtifacts(input: {
       updatedAt: input.completedAt,
       type: "assistant_message",
       ...(input.finalAnswer === true ? { phase: "final_answer" as const } : {}),
+      ...(input.commandOutput === undefined ? {} : { commandOutput: input.commandOutput }),
       messageId,
       text: input.text,
       streaming,
@@ -12053,6 +12059,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly completedAt: DateTime.Utc;
           readonly createdAt?: DateTime.Utc;
           readonly finalAnswer?: boolean;
+          readonly commandOutput?: ProviderCommandOutput | undefined;
         }) {
           const ordinal = yield* resolveItemOrdinal(input.context, input.nativeItemId);
           const artifacts = buildAssistantArtifacts({
@@ -12067,6 +12074,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             completedAt: input.completedAt,
             ...(input.createdAt === undefined ? {} : { createdAt: input.createdAt }),
             ...(input.finalAnswer === undefined ? {} : { finalAnswer: input.finalAnswer }),
+            commandOutput: input.commandOutput,
           });
           yield* Effect.all(
             [
@@ -12946,6 +12954,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly context: ActiveClaudeTurnContext;
           readonly nativeItemId: string;
           readonly text: string;
+          readonly commandOutput?: ProviderCommandOutput | undefined;
         }) {
           if (input.context.assistant.emittedNativeItemIds.has(input.nativeItemId)) {
             return undefined;
@@ -15805,6 +15814,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               context,
               nativeItemId: assistantText.nativeItemId,
               text,
+              commandOutput: claudeCommandOutput(message, context.input.message.text),
             });
             if (startedAt !== undefined) {
               context.assistant.lastReply = {

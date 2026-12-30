@@ -8,6 +8,8 @@ import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
+import { SettingsPartBadge } from "../components/settings/SettingsProfile";
+import { settingsPart } from "../components/settings/settingsParts";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
@@ -173,6 +175,7 @@ function SettingsContentLayout() {
         <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
             <SettingsBreadcrumb pathname={pathname} />
+            <SettingsPartBadge pathname={pathname} />
             <div className="ms-auto flex shrink-0 items-center gap-1">
               {pathname === "/settings/general" ? (
                 <RestoreDeviceDefaultsButton
@@ -207,6 +210,7 @@ function SettingsRouteLayout() {
         pathname === "/settings/tools"
       }
       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
+      allProfiles={settingsPart(pathname) === "shared"}
       onChange={(next) => {
         // Send every axis so retain middleware recognizes "all" as an explicit target.
         void navigate({

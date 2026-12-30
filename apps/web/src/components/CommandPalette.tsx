@@ -130,6 +130,8 @@ import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
+import { ProfileGlyph, useProfileName } from "./profiles/ProfileGlyph";
+import { useHiddenProfileEnvironmentIds, useProfileView } from "./profiles/profileView";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
@@ -627,6 +629,16 @@ function OpenCommandPaletteDialog(props: {
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   const [pendingBrowseItemValue, setPendingBrowseItemValue] = useState<string | null>(null);
+  const profiles = useProfileView();
+  const profileNameOf = useProfileName();
+  const hiddenProfileEnvironmentIds = useHiddenProfileEnvironmentIds();
+  const profileFor = (environmentId: EnvironmentId) =>
+    profiles.enabled
+      ? profiles.views.find((view) => view.environmentId === environmentId)
+      : undefined;
+  const [requestedAddProjectEnvironmentId] = useState(() =>
+    props.openIntent?.kind === "add-project" ? (props.openIntent.environmentId ?? null) : null,
+  );
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
     null,
   );
@@ -793,19 +805,26 @@ function OpenCommandPaletteDialog(props: {
   };
   const addProjectEnvironmentOptions = (() => {
     const options = environments
-      .filter((environment) => canCreateProjectInEnvironment(environment.connection.phase))
+      .filter(
+        (environment) =>
+          canCreateProjectInEnvironment(environment.connection.phase) &&
+          !hiddenProfileEnvironmentIds.has(environment.environmentId),
+      )
       .map((environment): AddProjectEnvironmentOption => {
         const isPrimary = environment.entry.target._tag === "PrimaryConnectionTarget";
+        const profile = profileFor(environment.environmentId);
         return {
           environmentId: environment.environmentId,
-          label: resolveEnvironmentOptionLabel(
-            {
-              isPrimary,
-              environmentId: environment.environmentId,
-              runtimeLabel: environment.label,
-            },
-            messages,
-          ),
+          label: profile
+            ? profileNameOf(profile)
+            : resolveEnvironmentOptionLabel(
+                {
+                  isPrimary,
+                  environmentId: environment.environmentId,
+                  runtimeLabel: environment.label,
+                },
+                messages,
+              ),
           isPrimary,
           pinned: environment.pinned,
           machine: resolveEnvironmentMachineKind(environment.serverConfig),
@@ -825,10 +844,17 @@ function OpenCommandPaletteDialog(props: {
 
     return options;
   })();
+  // A project added while one desktop profile is shown belongs to that profile.
+  const preferredAddProjectEnvironmentId =
+    requestedAddProjectEnvironmentId ?? profiles.active?.environmentId;
   const defaultAddProjectEnvironmentId =
+    addProjectEnvironmentOptions.find(
+      (option) => option.isConnected && option.environmentId === preferredAddProjectEnvironmentId,
+    )?.environmentId ??
     addProjectEnvironmentOptions
       .filter((option) => option.isConnected)
-      .toSorted(compareAddProjectEnvironmentBaseOrder)[0]?.environmentId ?? null;
+      .toSorted(compareAddProjectEnvironmentBaseOrder)[0]?.environmentId ??
+    null;
   const wslAddProjectEnvironmentOption =
     addProjectEnvironmentOptions
       .filter((option) => {
@@ -1382,7 +1408,14 @@ function OpenCommandPaletteDialog(props: {
       });
     }
 
-    return [{ value: `sources:${environmentId}`, label: gt`Sources`, items: sourceItems }];
+    const profile = profileFor(environmentId);
+    return [
+      {
+        value: `sources:${environmentId}`,
+        label: profile ? gt`Add project to ${{ profile: profileNameOf(profile) }}` : gt`Sources`,
+        items: sourceItems,
+      },
+    ];
   };
 
   const startAddProjectSourceSelection = (environmentId: EnvironmentId): void => {
@@ -1413,6 +1446,15 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  const environmentOptionIcon = (option: AddProjectEnvironmentOption) => {
+    const profile = profileFor(option.environmentId);
+    return profile ? (
+      <ProfileGlyph view={profile} className="size-4 text-3xs" />
+    ) : (
+      <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />
+    );
+  };
+
   const buildEnvironmentItem = (
     option: AddProjectEnvironmentOption,
     value: string,
@@ -1423,12 +1465,14 @@ function OpenCommandPaletteDialog(props: {
     searchTerms: [option.label, option.environmentId, option.isPrimary ? "this device" : ""],
     title: option.label,
     description: option.isConnected
-      ? option.isPrimary
-        ? gt`This device`
-        : option.environmentId
+      ? profileFor(option.environmentId)
+        ? gt`Profile`
+        : option.isPrimary
+          ? gt`This device`
+          : option.environmentId
       : option.status,
     disabled: !option.isConnected,
-    icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
+    icon: environmentOptionIcon(option),
     pin: {
       name: option.label,
       pinned: option.pinned === true,
@@ -1458,7 +1502,9 @@ function OpenCommandPaletteDialog(props: {
   const addProjectEnvironmentGroups = [
     {
       value: "environments",
-      label: gt`Environments`,
+      label: addProjectEnvironmentOptions.every(({ environmentId }) => profileFor(environmentId))
+        ? gt`Add project to`
+        : gt`Environments`,
       items: addProjectEnvironmentItems,
     },
   ];
@@ -1492,6 +1538,11 @@ function OpenCommandPaletteDialog(props: {
   // The view an "Add project" intent opens to follows the environments as they
   // connect, so it resolves here instead of being fixed when the palette opened.
   const addProjectEntryGroups = (): ReadonlyArray<CommandPaletteGroup> => {
+    const addProjectEntry = resolveAddProjectEntry(
+      addProjectEnvironmentOptions,
+      defaultAddProjectEnvironmentId,
+      requestedAddProjectEnvironmentId,
+    );
     switch (addProjectEntry.kind) {
       case "connect-environment":
         return [
@@ -2053,6 +2104,17 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:workflow-builder",
+    searchTerms: ["workflow", "builder", "canvas", "automation", "nodes", "agents", "pipeline"],
+    title: gt`Open workflow builder`,
+    icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/workflow-builder" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

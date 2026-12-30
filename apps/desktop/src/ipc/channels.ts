@@ -172,3 +172,7 @@ export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
 export const IS_CUSTOM_FRONTEND_CHANNEL = "desktop:is-custom-frontend";
 export const RESTORE_BUNDLED_FRONTEND_CHANNEL = "desktop:restore-bundled-frontend";
 export const CHOOSE_CUSTOM_FRONTEND_CHANNEL = "desktop:choose-custom-frontend";
+export const PROFILES_GET_STATE_CHANNEL = "desktop:profiles-get-state";
+export const PROFILES_SAVE_CHANNEL = "desktop:profiles-save";
+export const PROFILES_REMOVE_CHANNEL = "desktop:profiles-remove";
+export const FETCH_SITE_ICON_CHANNEL = "desktop:fetch-site-icon";

@@ -8,6 +8,7 @@ import {
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
 import { MessageId, type TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderCommandOutput } from "@t3tools/contracts/providerCommandOutput";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   agentDelegateWorktrees,
@@ -18,6 +19,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
+import { CommandOutputCard } from "./CommandOutputCard";
 import { GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
 import {
   captureAssistantMessageOpening,
@@ -40,6 +42,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { RunUsageAccountInfo } from "../usage/UsageAccountInfo";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -138,6 +141,55 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         ) : null}
       </div>
     </>
+  );
+}
+
+/** What a provider's own slash command answered. It arrives whole, so nothing here streams. */
+export function CommandOutputTimelineRow({
+  row,
+  output,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  output: ProviderCommandOutput;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const runId = row.projectedItem?.item.runId;
+
+  return (
+    <div className="relative min-w-0 px-1 py-0.5">
+      <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
+      <div data-thread-find-text="true">
+        <CommandOutputCard
+          output={output}
+          account={
+            // Guests and linked threads read their items elsewhere and never see the host's account.
+            ctx.threadRef && runId && !ctx.turnItemSource ? (
+              <RunUsageAccountInfo threadRef={ctx.threadRef} runId={runId} />
+            ) : null
+          }
+        >
+          <ChatMarkdown
+            text={row.message.text}
+            cwd={ctx.markdownCwd}
+            threadRef={ctx.threadRef ?? undefined}
+            lineBreaks={shouldPreserveAssistantLineBreaks(row.message.text)}
+            skills={ctx.skills}
+            headingLevelOffset={MESSAGE_HEADING_LEVEL}
+            onRunShellCommand={ctx.onRunShellCommand}
+            onImageExpand={ctx.onImageExpand}
+          />
+        </CommandOutputCard>
+      </div>
+      {row.showAssistantMeta ? (
+        <AssistantMessageMeta
+          className="mt-1.5"
+          projectedItem={row.projectedItem}
+          message={row.message}
+          showCopyButton={row.showAssistantCopyButton}
+          copyStreaming={row.assistantCopyStreaming}
+        />
+      ) : null}
+    </div>
   );
 }
 

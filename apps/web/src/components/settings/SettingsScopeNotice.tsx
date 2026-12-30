@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
-import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
+import type { EnvironmentPresentation } from "../../state/environments";
 import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -54,10 +54,15 @@ export function SettingsScopeNotice({
   renderProjectAction?: (group: SidebarProjectSnapshot) => ReactNode;
 }) {
   const gt = useGT();
-  const { selectScope, search, groups } = useSettingsScope();
+  const {
+    selectScope,
+    search,
+    groups,
+    listedGroups,
+    availableEnvironments: environments,
+  } = useSettingsScope();
   const navigate = useNavigate({ from: "/settings" });
   const pathname = useRenderedSettingsPathname();
-  const { environments } = useEnvironments();
   const environmentIcon = (environment: EnvironmentPresentation | undefined) =>
     environment ? (
       <EnvironmentMachineIcon
@@ -70,7 +75,7 @@ export function SettingsScopeNotice({
     target === "checkout"
       ? groups.filter((group) => !search.project || group.projectKey === search.project)
       : [null];
-  const projectGroups = target === "project" ? projectScopeMenuGroups(groups, search) : [];
+  const projectGroups = target === "project" ? projectScopeMenuGroups(listedGroups, search) : [];
   const projectNameCounts =
     target === "project" ? countProjectDisplayNames(projectGroups) : undefined;
   const renderChoices = (group: SidebarProjectSnapshot | null) => {

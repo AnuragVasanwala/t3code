@@ -13,6 +13,7 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
+import { ProjectIconOverride } from "./project.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
@@ -328,6 +329,92 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
   wslDistro: Schema.optionalKey(Schema.String),
 });
 export type DesktopCliCommandState = typeof DesktopCliCommandStateSchema.Type;
+
+export const DesktopProfileColorSchema = Schema.Literals([
+  "blue",
+  "green",
+  "orange",
+  "purple",
+  "pink",
+  "teal",
+  "red",
+  "yellow",
+]);
+export type DesktopProfileColor = typeof DesktopProfileColorSchema.Type;
+
+/** `own` gives the profile its own folder, such as `~/.t3-work`; `default` uses the usual one. */
+export const DesktopProfileFolderSchema = Schema.Literals(["own", "default"]);
+export type DesktopProfileFolder = typeof DesktopProfileFolderSchema.Type;
+
+/**
+ * A named desktop profile: its own data and provider sign-ins, served by its own local backend
+ * in the same window. The profile with the usual data folder runs on the primary backend.
+ */
+/** A profile's icon: a symbol like a project's, or a small PNG made from an image or a favicon. */
+export const DesktopProfileIconSchema = Schema.Union([
+  ProjectIconOverride,
+  Schema.Struct({
+    kind: Schema.Literal("image"),
+    src: Schema.String.check(
+      Schema.isMaxLength(200_000),
+      Schema.isPattern(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/),
+    ),
+  }),
+]);
+export type DesktopProfileIcon = typeof DesktopProfileIconSchema.Type;
+
+export const DesktopProfileRecordSchema = Schema.Struct({
+  /** Lowercase letters, digits and hyphens. Names the profile's folders, so it never changes. */
+  name: Schema.String,
+  label: Schema.String,
+  color: DesktopProfileColorSchema,
+  icon: Schema.optionalKey(DesktopProfileIconSchema),
+  /** Threads, settings and app sign-ins (T3 home). */
+  data: DesktopProfileFolderSchema,
+  claude: DesktopProfileFolderSchema,
+  codex: DesktopProfileFolderSchema,
+});
+export type DesktopProfileRecord = typeof DesktopProfileRecordSchema.Type;
+
+const MAX_DESKTOP_PROFILE_NAME_LENGTH = 32;
+
+/** The folder-safe name a new profile gets from its label, such as `client-a` for "Client A". */
+export function desktopProfileNameFromLabel(label: string | undefined): string {
+  return (label ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, MAX_DESKTOP_PROFILE_NAME_LENGTH)
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Without `name`, saving adds a profile named after its label. */
+export const DesktopProfileInputSchema = Schema.Struct({
+  name: Schema.optionalKey(Schema.String),
+  label: Schema.String,
+  color: DesktopProfileColorSchema,
+  icon: Schema.optionalKey(DesktopProfileIconSchema),
+  data: DesktopProfileFolderSchema,
+  claude: DesktopProfileFolderSchema,
+  codex: DesktopProfileFolderSchema,
+});
+export type DesktopProfileInput = typeof DesktopProfileInputSchema.Type;
+
+export const DesktopProfilesStateSchema = Schema.Struct({
+  profiles: Schema.Array(DesktopProfileRecordSchema),
+  /** The primary backend's profile as it started; changing it waits for the next app start. */
+  primaryProfile: Schema.NullOr(DesktopProfileRecordSchema),
+});
+export type DesktopProfilesState = typeof DesktopProfilesStateSchema.Type;
+
+export const DESKTOP_PROFILE_BACKEND_ID_PREFIX = "profile:";
+
+/** The local backend serving a profile: the primary for the usual data folder. */
+export function desktopProfileBackendId(profile: Pick<DesktopProfileRecord, "name" | "data">) {
+  return profile.data === "default"
+    ? PRIMARY_LOCAL_ENVIRONMENT_ID
+    : `${DESKTOP_PROFILE_BACKEND_ID_PREFIX}${profile.name}`;
+}
 
 export interface DesktopUpdateActionResult {
   accepted: boolean;
@@ -1306,6 +1393,14 @@ export interface DesktopBridge {
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
+  /** Present in builds that support named profiles. */
+  profiles?: {
+    getState: () => Promise<DesktopProfilesState>;
+    save: (input: DesktopProfileInput) => Promise<DesktopProfilesState>;
+    remove: (name: string) => Promise<DesktopProfilesState>;
+  };
+  /** A data URL of a website's icon, fetched by the desktop app; null when none loads. */
+  fetchSiteIcon?: (url: string) => Promise<string | null>;
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;

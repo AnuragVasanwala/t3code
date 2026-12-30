@@ -75,6 +75,9 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
+import { useEnhancedAnimations } from "../state/localIcons";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import { LiveThreadStatus, threadStatusIcon } from "./threadStatus/LiveThreadStatus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   pullRequestMatchesSearchQuery,
@@ -1290,6 +1293,8 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     linkedPullRequest?.sourceControlProvider ?? resolveDisplayedThreadPrProvider(displayedPrInput),
     m,
   );
+  const animated = useEnhancedAnimations();
+  const rowStatus = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
   const threadStatus = resolveThreadStatusPill({
     thread: {
       ...thread,
@@ -1341,7 +1346,15 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
           )} #${{ number: pendingLink.number }}, status pending`}
         />
       ) : null}
-      {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
+      {threadStatus === null ? null : animated ? (
+        <LiveThreadStatus
+          thread={thread}
+          status={rowStatus}
+          topStatus={{ icon: threadStatusIcon(rowStatus), label: m(threadStatus.label) }}
+        />
+      ) : (
+        <ThreadStatusLabel status={threadStatus} />
+      )}
     </span>
   );
 }

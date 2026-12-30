@@ -122,6 +122,10 @@ import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerClientPairingHttp from "./peer/http.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
+import * as SessionRequests from "./project/SessionRequests.ts";
+import * as AgentMessages from "./agentMessages/AgentMessages.ts";
+import * as AgentMessagesHttp from "./agentMessages/http.ts";
+import * as ProfilePeers from "./agentMessages/ProfilePeers.ts";
 import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "./peer/handoff/HandoffImport.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
@@ -284,6 +288,7 @@ import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestS
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
 import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance.ts";
+import * as CommandReceiptStore from "./orchestration-v2/CommandReceiptStore.ts";
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
@@ -1067,6 +1072,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
+    AgentMessagesHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
@@ -1116,6 +1122,14 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
+  Layer.provide(
+    Layer.merge(
+      // Work the orchestrator asks to give a session: shown from /mcp, answered over WebSocket.
+      SessionRequests.layer.pipe(Layer.provide(CommandReceiptStore.layer)),
+      // Messages between agents: from /mcp or another profile's server, answered over WebSocket.
+      AgentMessages.layer.pipe(Layer.provideMerge(ProfilePeers.layer)),
+    ),
+  ),
   // Moving a thread to a linked environment, from Settings, menus and agents,
   // and applying one moved here (t3_thread_import).
   Layer.provide(

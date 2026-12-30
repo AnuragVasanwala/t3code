@@ -51,7 +51,14 @@ function isWorktreeSubmodules(value: string | null): value is WorktreeSubmodules
   return value !== null && (WORKTREE_SUBMODULES_OPTIONS as readonly string[]).includes(value);
 }
 
-export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
+export function ProjectDefaultsSettings({
+  category,
+  orchestrator = false,
+}: {
+  category: ProjectSettingsCategory;
+  /** The project is an orchestrator: its threads are sessions, and it has no checkout to choose. */
+  orchestrator?: boolean;
+}) {
   const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -159,11 +166,17 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       id="default-model"
       title={gt`Model`}
       description={
-        isProjectScope
-          ? gt`Model for new threads in this project.`
-          : !unavailable && modelSource !== "project" && automaticModel && !mixedModel && selection
-            ? gt`New threads use the current thread’s model or your last pick, then the model shown here. Projects can override this.`
-            : gt`Default model for new threads. Projects can override it.`
+        orchestrator
+          ? gt`Model and effort for new orchestrator sessions.`
+          : isProjectScope
+            ? gt`Model for new threads in this project.`
+            : !unavailable &&
+                modelSource !== "project" &&
+                automaticModel &&
+                !mixedModel &&
+                selection
+              ? gt`New threads use the current thread’s model or your last pick, then the model shown here. Projects can override this.`
+              : gt`Default model for new threads. Projects can override it.`
       }
       status={
         mixedModel
@@ -370,6 +383,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       {...subsection(
         category === "source-control" ? "source-control-defaults" : "project-defaults",
       )}
+      {...(orchestrator && category !== "source-control" ? { title: gt`New sessions` } : {})}
     >
       {category === "project" ? (
         <>
@@ -387,9 +401,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             mixed={mixedPermissions}
             {...searchableSetting("default-permissions")}
             description={
-              isProjectScope
-                ? gt`Permissions for new threads in this project.`
-                : gt`Default permissions for new threads. Projects can override them.`
+              orchestrator
+                ? gt`Permissions for new orchestrator sessions.`
+                : isProjectScope
+                  ? gt`Permissions for new threads in this project.`
+                  : gt`Default permissions for new threads. Projects can override them.`
             }
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
@@ -453,7 +469,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               </Select>
             }
           />
-          {workspaceRow}
+          {orchestrator ? null : workspaceRow}
         </>
       ) : (
         <>

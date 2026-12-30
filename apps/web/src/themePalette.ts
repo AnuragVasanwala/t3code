@@ -73,6 +73,9 @@ import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
+import { BUNDLED_THEMES, rememberBundledTheme } from "./bundledThemes/bundledThemes";
+import { projectAccentVariables } from "./bundledThemes/projectAccents";
+import { themeSyntaxForContrast } from "./bundledThemes/readableSyntax";
 
 export { EMBER_THEME, GROVE_THEME, IRIS_THEME, OCEAN_THEME, T3_CHAT_THEME, THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
@@ -538,12 +541,18 @@ function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void
   const variables = contextChipVariables(colors);
   root.style.removeProperty(CONTEXT_CHIP_MESSAGE_VARIABLE);
   root.style.removeProperty(CONTEXT_CHIP_INVALID_VARIABLE);
-  for (const [variable, value] of Object.entries(variables)) {
+  for (const [variable, value] of Object.entries({
+    ...variables,
+    ...projectAccentVariables(colors),
+  })) {
     root.style.setProperty(variable, value);
   }
 }
 
-const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
+const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = [
+  ...BUILT_IN_THEMES,
+  ...BUNDLED_THEMES,
+];
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
   const themeId = themeIdFromPreference(theme);
@@ -840,7 +849,9 @@ export function applyThemeColorPreview(
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
   applyThemeBackground(undefined);
-  setAppliedThemeSyntax(syntax);
+  setAppliedThemeSyntax(
+    syntax ? themeSyntaxForContrast({ appearance, colors, syntax }) : undefined,
+  );
   setThemePreviewAppearance(appearance);
 }
 
@@ -852,11 +863,12 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
 
   setThemePreviewAppearance(null);
   const palette = getThemeDefinition(theme);
-  setAppliedThemeSyntax(palette?.syntax);
+  setAppliedThemeSyntax(palette ? themeSyntaxForContrast(palette) : undefined);
   applyThemeCss(palette?.css);
   applyThemeBackground(palette?.id);
 
   if (palette) {
+    rememberBundledTheme(palette.id);
     root.dataset.themeId = palette.id;
     const mode = appearance ?? legacyThemeMode(theme) ?? palette.appearance;
     const colors = getThemeColorsForMode(palette, mode) ?? palette.colors;

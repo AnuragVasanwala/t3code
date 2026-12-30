@@ -1671,6 +1671,12 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
       return `Asked the user for ${item.label}: ${item.secretStatus}.`;
     case "feedback_request":
       return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the T3 team: ${item.feedbackStatus}.`;
+    case "session_request":
+      return `Asked the user to let ${item.targets[0]?.title ?? "a session"} do this: ${item.requestStatus}${
+        item.outcome === undefined ? "" : `, ${item.outcome}`
+      }.`;
+    case "agent_message":
+      return `Message to agent ${item.to.agentId} (${item.delivery}): ${item.message}`;
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${
         item.failure === undefined

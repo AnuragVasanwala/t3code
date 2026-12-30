@@ -21,6 +21,16 @@ export const DesktopBackendBootstrap = Schema.Struct({
   desktopBootstrapSecret: Schema.optionalKey(Schema.String),
   // Fresh per launch. A backend without a control channel proves it holds this before it counts as ready; see @t3tools/shared/desktopReadinessProof.
   desktopReadinessSecret: Schema.optionalKey(Schema.String),
+  // The profile this backend serves and where the app lists the others, so agents can message across profiles.
+  desktopProfile: Schema.optionalKey(
+    Schema.Struct({
+      // Null for the usual data folder while no profile uses it.
+      name: Schema.NullOr(TrimmedNonEmptyString),
+      registryPath: TrimmedNonEmptyString,
+      // The usual data folder. Every other profile's folder is this path, a hyphen and its name.
+      primaryHome: TrimmedNonEmptyString,
+    }),
+  ),
   // Absent means the backend must hydrate PATH, as WSL and older desktops require.
   shellEnvironmentPrepared: Schema.optionalKey(Schema.Boolean),
   tailscaleServeEnabled: Schema.Boolean,

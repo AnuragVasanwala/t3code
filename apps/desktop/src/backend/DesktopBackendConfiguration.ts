@@ -8,6 +8,7 @@ import {
   isValidDesktopReadinessProof,
 } from "@t3tools/shared/desktopReadinessProof";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { DesktopProfileRecord } from "@t3tools/contracts/ipc";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -29,6 +30,7 @@ import serverPackageJson from "../../../server/package.json" with { type: "json"
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopProfile from "../app/DesktopProfile.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopServerExposure from "./DesktopServerExposure.ts";
 import { m } from "../i18n/messages.ts";
@@ -64,6 +66,14 @@ export class DesktopBackendConfiguration extends Context.Service<
       PlatformError.PlatformError
     >;
     readonly resolvePrimaryLabel: Effect.Effect<string>;
+    /** A loopback backend for a profile with its own data, beside the primary. */
+    readonly resolveProfile?: (input: {
+      readonly port: number;
+      readonly profile: DesktopProfileRecord;
+    }) => Effect.Effect<
+      DesktopBackendManager.DesktopBackendStartConfig,
+      PlatformError.PlatformError
+    >;
     readonly currentBootstrapToken: Effect.Effect<string, PlatformError.PlatformError>;
   }
 >()("@t3tools/desktop/backend/DesktopBackendConfiguration") {}
@@ -537,6 +547,8 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       readonly cliPath: Option.Option<string>;
       readonly shellEnvironmentPrepared: boolean;
       readonly desktopAppUpdate: boolean;
+      readonly profileEnv: Readonly<Record<string, string | undefined>>;
+      readonly profileName: string | null;
     },
   ): Effect.fn.Return<
     DesktopBackendManager.DesktopBackendStartConfig,
@@ -564,6 +576,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       desktopAppUpdate: input.desktopAppUpdate,
       desktopBrowserFd: 6,
       desktopBrowserControlFd: 7,
+      desktopProfile: desktopProfileBootstrap(environment, input.profileName),
       ...Option.match(input.resourceMonitorPath, {
         onNone: () => ({}),
         onSome: (resourceMonitorPath) => ({ resourceMonitorPath }),
@@ -589,11 +602,93 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
+        ...input.profileEnv,
       },
       extendEnv: true,
       bootstrap,
       bootstrapDelivery: "fd3",
       httpBaseUrl: backendExposure.httpBaseUrl,
+      captureOutput: true,
+      preflightFailure: Option.none(),
+    } satisfies DesktopBackendManager.DesktopBackendStartConfig;
+  },
+);
+
+/** Lets the servers of this app's profiles find each other, for messages between their agents. */
+const desktopProfileBootstrap = (
+  environment: DesktopEnvironment.DesktopEnvironment["Service"],
+  name: string | null,
+) => ({
+  name,
+  registryPath: DesktopProfile.profileRegistryPath({
+    appDataDirectory: environment.appDataDirectory,
+    isDevelopment: environment.isDevelopment,
+    joinPath: environment.path.join,
+  }),
+  primaryHome: environment.baseDir,
+});
+
+// Loopback only, and without the telemetry and in-app browser channels the primary owns: readiness
+// is proven over HTTP, as for WSL.
+const resolveProfileStartConfig = Effect.fn("desktop.backendConfiguration.resolveProfile")(
+  function* (
+    input: SharedBootstrapInput & {
+      readonly port: number;
+      readonly t3Home: string;
+      readonly profileEnv: Readonly<Record<string, string | undefined>>;
+      readonly profileName: string | null;
+      readonly readiness: LaunchReadiness;
+      readonly resourceMonitorPath: Option.Option<string>;
+      readonly cliPath: Option.Option<string>;
+      readonly shellEnvironmentPrepared: boolean;
+    },
+  ): Effect.fn.Return<
+    DesktopBackendManager.DesktopBackendStartConfig,
+    never,
+    DesktopEnvironment.DesktopEnvironment
+  > {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const bootstrap = {
+      mode: "desktop" as const,
+      noBrowser: true,
+      port: input.port,
+      t3Home: input.t3Home,
+      host: "127.0.0.1",
+      desktopBootstrapToken: input.bootstrapToken,
+      desktopBootstrapSecret: input.bootstrapSecret,
+      desktopReadinessSecret: input.readiness.secret,
+      desktopProfile: desktopProfileBootstrap(environment, input.profileName),
+      shellEnvironmentPrepared: input.shellEnvironmentPrepared,
+      tailscaleServeEnabled: false,
+      tailscaleServePort: 443,
+      ...Option.match(input.resourceMonitorPath, {
+        onNone: () => ({}),
+        onSome: (resourceMonitorPath) => ({ resourceMonitorPath }),
+      }),
+      ...buildObservabilityFragment(input.observabilitySettings),
+    };
+    return {
+      executablePath: process.execPath,
+      args: [
+        ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+        environment.backendEntryPath,
+        "--bootstrap-fd",
+        "3",
+      ],
+      entryPath: environment.backendEntryPath,
+      cwd: environment.backendCwd,
+      env: {
+        ...backendChildEnvPatch(),
+        ELECTRON_RUN_AS_NODE: "1",
+        T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
+        [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
+        ...input.profileEnv,
+      },
+      extendEnv: true,
+      bootstrap,
+      bootstrapDelivery: "fd3",
+      httpBaseUrl: new URL(`http://127.0.0.1:${input.port}`),
+      readinessProbe: input.readiness.probe,
       captureOutput: true,
       preflightFailure: Option.none(),
     } satisfies DesktopBackendManager.DesktopBackendStartConfig;
@@ -894,6 +989,39 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const profileEnvironment = Effect.fn("desktop.backendConfiguration.profileEnvironment")(
+    function* (profile: DesktopProfileRecord) {
+      const profileBackend = DesktopProfile.profileBackendEnvironment({
+        profile,
+        baseDir: environment.baseDir,
+        homeDirectory: environment.homeDirectory,
+        joinPath: environment.path.join,
+      });
+      for (const directory of profileBackend.directories) {
+        yield* fileSystem.makeDirectory(directory, { recursive: true }).pipe(Effect.ignore);
+      }
+      return profileBackend;
+    },
+  );
+  const primaryProfile = Effect.gen(function* () {
+    const profiles = yield* DesktopProfile.readProfileRegistry(
+      DesktopProfile.profileRegistryPath({
+        appDataDirectory: environment.appDataDirectory,
+        isDevelopment: environment.isDevelopment,
+        joinPath: environment.path.join,
+      }),
+    ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
+    const profile = Option.flatMap(profiles, (list) =>
+      Option.fromNullishOr(DesktopProfile.primaryProfile(list)),
+    );
+    return Option.isNone(profile)
+      ? { profileEnv: {}, profileName: null }
+      : {
+          profileEnv: (yield* profileEnvironment(profile.value)).env,
+          profileName: profile.value.name,
+        };
+  });
+
   const buildWindowsPrimaryConfig = Effect.gen(function* () {
     const shared = yield* sharedInputs;
     const resourceMonitorPath = yield* resolveResourceMonitorPath().pipe(
@@ -911,6 +1039,7 @@ export const make = Effect.gen(function* () {
       cliPath,
       shellEnvironmentPrepared,
       desktopAppUpdate: yield* Ref.get(desktopState.canInstallUpdates),
+      ...(yield* primaryProfile),
     }).pipe(
       Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
       Effect.provideService(DesktopServerExposure.DesktopServerExposure, serverExposure),
@@ -954,6 +1083,26 @@ export const make = Effect.gen(function* () {
       }
       return distro ? `WSL (${distro})` : "WSL";
     }).pipe(Effect.withSpan("desktop.backendConfiguration.resolvePrimaryLabel")),
+    resolveProfile: Effect.fn("desktop.backendConfiguration.resolveProfile")(function* (input) {
+      const profileBackend = yield* profileEnvironment(input.profile);
+      return yield* resolveProfileStartConfig({
+        ...(yield* sharedInputs),
+        port: input.port,
+        t3Home: profileBackend.t3Home ?? environment.baseDir,
+        profileEnv: profileBackend.env,
+        profileName: input.profile.name,
+        readiness: yield* makeLaunchReadiness,
+        resourceMonitorPath: yield* resolveResourceMonitorPath().pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        cliPath: yield* DesktopCliShim.install.pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        shellEnvironmentPrepared: yield* shellEnvironment.installIntoProcess,
+      }).pipe(Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment));
+    }),
     // The span options depend on each request's port and distro.
     resolveWsl: Effect.fnUntraced(
       function* (input) {

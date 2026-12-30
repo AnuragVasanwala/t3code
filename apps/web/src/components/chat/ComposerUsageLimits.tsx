@@ -11,6 +11,7 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
+import { UsageAccountInfo } from "../usage/UsageAccountInfo";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -44,6 +45,20 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
         label
       )}
       {account.plan ? ` · ${account.plan}` : null}
+      {account.email && !label.includes("@") ? (
+        <UsageAccountInfo
+          accounts={[
+            {
+              key: account.id,
+              driver: account.driver,
+              displayName: account.displayName?.trim() || null,
+              email: account.email,
+              plan: account.plan,
+            },
+          ]}
+          className="ms-1 align-bottom"
+        />
+      ) : null}
     </>
   );
 }

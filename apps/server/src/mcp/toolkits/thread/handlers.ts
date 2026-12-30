@@ -371,6 +371,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           requestId,
         });
         const questionIds = new Set(item.questions.map((question) => question.id));
+        // The question is its user's to answer, unless the thread is the caller's own subagent.
+        yield* McpInvocationContext.guardedAgentSend(projection.thread.id, Effect.void);
         const result = yield* threads
           .dispatch({
             type: "runtime-request.respond",

@@ -997,6 +997,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "secret_request.record":
     case "link_request.record":
     case "feedback_request.record":
+    case "session_request.record":
+    case "agent_message.record":
     case "handoff_request.record":
       return command.threadId;
     case "thread.fork":
@@ -14053,6 +14055,222 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /** Records or updates the card for work an agent asked the user to let it give another session. */
+  const dispatchSessionRequestRecord = Effect.fn("orchestrationV2.dispatch.sessionRequestRecord")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "session_request.record" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    ) {
+      const projection = yield* projectionStore
+        .getThreadRecords(
+          command.threadId,
+          ["runs", "nodes", "turnItems", "attempts", "providerTurns"],
+          { turnItemTypes: ["session_request"], messageRoles: [] },
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+          ),
+        );
+      const fail = (cause: string) =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause,
+        });
+      const run = projection.runs.find((candidate) => candidate.id === command.runId);
+      const existing = projection.turnItems.find((item) => item.id === command.turnItemId);
+      if (
+        existing !== undefined &&
+        (existing.type !== "session_request" || existing.runId !== command.runId)
+      ) {
+        return yield* fail(
+          `Turn item ${command.turnItemId} is not a session request of run ${command.runId}.`,
+        );
+      }
+      const pending = command.requestStatus === "pending";
+      // It is answered once, and only a sent request then ends with an outcome.
+      if (existing !== undefined && pending) return;
+      if (
+        existing !== undefined &&
+        existing.requestStatus !== "pending" &&
+        (existing.requestStatus !== "sent" ||
+          existing.outcome !== undefined ||
+          command.outcome === undefined)
+      ) {
+        return;
+      }
+      if (run === undefined) return yield* fail(`Run ${command.runId} does not exist.`);
+      // Only a new card must sit on the run's current root, which a steering restart can replace.
+      if (existing === undefined && (run.rootNodeId !== command.nodeId || !isActiveRun(run))) {
+        return yield* fail(`Run ${command.runId} is not active on node ${command.nodeId}.`);
+      }
+      const nodeId = existing?.nodeId ?? command.nodeId;
+      const now = yield* DateTime.now;
+      const working = command.requestStatus === "sent" && command.outcome === undefined;
+      const {
+        type: _type,
+        commandId: _commandId,
+        turnItemId: _turnItemId,
+        wake,
+        ...card
+      } = command;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        runId: command.runId,
+        nodeId,
+        providerInstanceId: run.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          ...card,
+          id: command.turnItemId,
+          nodeId,
+          providerThreadId: existing?.providerThreadId ?? run.providerThreadId,
+          providerTurnId:
+            existing === undefined
+              ? (providerTurnForRun(projection, run)?.id ?? null)
+              : existing.providerTurnId,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+          status: pending
+            ? "waiting"
+            : working
+              ? "running"
+              : command.outcome === "completed"
+                ? "completed"
+                : command.outcome === "failed"
+                  ? "failed"
+                  : "cancelled",
+          title: "Ask another session",
+          startedAt: existing?.startedAt ?? now,
+          completedAt: pending || working ? null : now,
+          updatedAt: now,
+          type: "session_request",
+        },
+      });
+      if (
+        wake === undefined ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.deletedAt !== null
+      ) {
+        return;
+      }
+      yield* dispatchMessage(
+        {
+          type: "message.dispatch",
+          commandId: command.commandId,
+          threadId: command.threadId,
+          messageId: wake.messageId,
+          text: wake.text,
+          notification: { ...wake.notification, sourceRunId: run.id },
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+        },
+        events,
+        effects,
+      );
+    },
+  );
+
+  /** Records a message this thread's agent gave to another agent, or what became of a held one. */
+  const dispatchAgentMessageRecord = Effect.fn("orchestrationV2.dispatch.agentMessageRecord")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "agent_message.record" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const projection = yield* projectionStore
+        .getThreadRecords(
+          command.threadId,
+          ["runs", "nodes", "turnItems", "attempts", "providerTurns"],
+          { turnItemTypes: ["agent_message"], messageRoles: [] },
+        )
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+          ),
+        );
+      const fail = (cause: string) =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause,
+        });
+      const run = projection.runs.find((candidate) => candidate.id === command.runId);
+      const existing = projection.turnItems.find((item) => item.id === command.turnItemId);
+      if (
+        existing !== undefined &&
+        (existing.type !== "agent_message" || existing.runId !== command.runId)
+      ) {
+        return yield* fail(
+          `Turn item ${command.turnItemId} is not an agent message of run ${command.runId}.`,
+        );
+      }
+      const held = command.delivery === "held-limit" || command.delivery === "held-review";
+      // Only a held message changes: it is sent or dropped once, or held for another reason.
+      if (
+        existing !== undefined &&
+        (existing.delivery === "sent" ||
+          existing.delivery === "not-sent" ||
+          existing.delivery === command.delivery)
+      ) {
+        return;
+      }
+      if (run === undefined) return yield* fail(`Run ${command.runId} does not exist.`);
+      if (existing === undefined && (run.rootNodeId !== command.nodeId || !isActiveRun(run))) {
+        return yield* fail(`Run ${command.runId} is not active on node ${command.nodeId}.`);
+      }
+      const nodeId = existing?.nodeId ?? command.nodeId;
+      const now = yield* DateTime.now;
+      const { type: _type, commandId: _commandId, turnItemId: _turnItemId, ...card } = command;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        runId: command.runId,
+        nodeId,
+        providerInstanceId: run.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          ...card,
+          id: command.turnItemId,
+          nodeId,
+          providerThreadId: existing?.providerThreadId ?? run.providerThreadId,
+          providerTurnId:
+            existing === undefined
+              ? (providerTurnForRun(projection, run)?.id ?? null)
+              : existing.providerTurnId,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: existing?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+          // Only `waiting` asks the user; one held for another agent's review goes out by itself.
+          status:
+            command.delivery === "held-limit"
+              ? "waiting"
+              : command.delivery === "held-review"
+                ? "running"
+                : command.delivery === "sent"
+                  ? "completed"
+                  : "cancelled",
+          title: "Message to an agent",
+          startedAt: existing?.startedAt ?? now,
+          completedAt: held ? null : now,
+          updatedAt: now,
+          type: "agent_message",
+        },
+      });
+    },
+  );
+
   /** Records or updates the card for a move an agent asked the user to make. */
   const dispatchHandoffRequestRecord = Effect.fn("orchestrationV2.dispatch.handoffRequestRecord")(
     function* (
@@ -14343,9 +14561,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   );
 
   /**
-   * Closes the link cards still waiting for the user. Their agent stopped
-   * waiting long ago, so nobody is woken: stopping, settling or archiving the
-   * thread means the user is done with it.
+   * Closes the link, session and message cards still waiting for the user. Their agent
+   * stopped waiting long ago, so nobody is woken: stopping, settling or archiving
+   * the thread means the user is done with it.
    */
   const closePendingLinkRequests = Effect.fn("orchestrationV2.closePendingLinkRequests")(
     function* (input: {
@@ -14356,13 +14574,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }) {
       const { turnItems } = yield* projectionStore
         .getThreadRecords(input.threadId, ["turnItems"], {
-          turnItemTypes: ["link_request"],
-          turnItemStatuses: ["waiting"],
+          turnItemTypes: ["link_request", "session_request", "agent_message"],
+          turnItemStatuses: ["waiting", "running"],
           messageRoles: [],
         })
         .pipe(mapDispatchError(input.command));
       for (const item of turnItems) {
-        if (item.type !== "link_request" || item.linkStatus !== "pending") continue;
+        const cancelled =
+          item.type === "link_request" && item.linkStatus === "pending"
+            ? { ...item, linkStatus: "cancelled" as const }
+            : item.type === "session_request" && item.requestStatus === "pending"
+              ? { ...item, requestStatus: "cancelled" as const }
+              : item.type === "agent_message" &&
+                  (item.delivery === "held-limit" || item.delivery === "held-review")
+                ? { ...item, delivery: "not-sent" as const }
+                : null;
+        if (cancelled === null) continue;
         yield* emit(
           input.events,
           input.command,
@@ -14373,9 +14600,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
           occurredAt: input.now,
           payload: {
-            ...item,
+            ...cancelled,
             status: "cancelled",
-            linkStatus: "cancelled",
             completedAt: input.now,
             updatedAt: input.now,
           },
@@ -20616,6 +20842,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "feedback_request.record":
         yield* dispatchFeedbackRequestRecord(command, events);
+        break;
+      case "session_request.record":
+        yield* dispatchSessionRequestRecord(command, events, effects);
+        break;
+      case "agent_message.record":
+        yield* dispatchAgentMessageRecord(command, events);
         break;
       case "handoff_request.record":
         yield* dispatchHandoffRequestRecord(command, events);

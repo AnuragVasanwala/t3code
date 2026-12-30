@@ -4,7 +4,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkflowRunSubject } from "@t3tools/contracts/workflow";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { FileCode2Icon } from "lucide-react";
+import { FileCode2Icon, WorkflowIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { isElectron } from "~/env";
@@ -354,6 +354,19 @@ export function WorkflowsPage() {
                   <T context="every workflow run">All runs</T>
                 </Toggle>
               </ToggleGroup>
+            )}
+            {editing ? null : (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={gt`Workflow builder`}
+                render={<Link to="/workflow-builder" />}
+              >
+                <WorkflowIcon />
+                <span className="hidden sm:inline">
+                  <T context="the visual workflow builder">Builder</T>
+                </span>
+              </Button>
             )}
             {environmentId === null || editing ? null : (
               <Button

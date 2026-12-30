@@ -446,6 +446,7 @@ const QUIET_IDLE_IGNORED_KEYS: ReadonlySet<string> = new Set(["opens"]);
 const QUIET_RUNNING_IGNORED_KEYS: ReadonlySet<string> = new Set([
   "opens",
   "updatedAt",
+  "currentActivity",
   "itemCount",
   "visibleItemCount",
   "latestVisibleMessage",

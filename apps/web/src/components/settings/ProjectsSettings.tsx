@@ -25,7 +25,7 @@ import { textDirection } from "~/textDirection";
 
 export function ProjectsSettings() {
   const gt = useGT();
-  const { search: value, scope, selectScope, groups } = useSettingsScope();
+  const { search: value, scope, selectScope, listedGroups } = useSettingsScope();
   const unavailable =
     scope.kind === "unavailable" ? (
       <SettingsPageContainer>
@@ -80,7 +80,7 @@ export function ProjectsSettings() {
               </Button>
             </PageEmptyState>
             <ImportProjectsSection />
-            {projectScopeMenuGroups(groups, value).length > 0 ? (
+            {projectScopeMenuGroups(listedGroups, value).length > 0 ? (
               <SettingsSection title={gt`Your projects`} variant="plain">
                 <ProjectList />
               </SettingsSection>

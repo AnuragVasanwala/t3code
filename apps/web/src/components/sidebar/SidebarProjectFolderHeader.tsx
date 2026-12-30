@@ -13,7 +13,12 @@ import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
-import { ProjectFavicon } from "../ProjectFavicon";
+import { SidebarFolderProjectIcon } from "./SidebarIconGlyph";
+import { accentClassName, projectAccentColor } from "../enhancedColors";
+import { useEnhancedAnimations, useEnhancedColors } from "~/state/localIcons";
+import { ProfileGlyph, useProfileName } from "../profiles/ProfileGlyph";
+import { useShownProfilesByEnvironment } from "../profiles/profileView";
+import { ThreadStatusIcon } from "../threadStatus/ThreadStatusIcon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -24,6 +29,14 @@ const FOLDER_DOT_CLASS_NAME = {
   failed: "bg-error",
   unread: "bg-success",
   working: "bg-info",
+} as const;
+
+/** The same states as icons, for Enhanced animations. */
+const FOLDER_STATUS_STATE = {
+  attention: "action",
+  failed: "failed",
+  unread: "done",
+  working: "working",
 } as const;
 
 const FOLDER_DOT_LABEL = {
@@ -64,6 +77,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
 }) {
   const gt = useGT();
   const m = useMessages();
+  const profileName = useProfileName();
   const { group, collapsed, hiddenThreads } = props;
   const [dragOver, setDragOver] = useState(false);
   const [cutOffName, setCutOffName] = useState<string | null>(null);
@@ -90,11 +104,34 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       )
     : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
+  const profilesByEnvironment = useShownProfilesByEnvironment();
+  const groupProfiles = profilesByEnvironment
+    ? [
+        ...new Set(
+          group.memberProjects.flatMap((member) => {
+            const profile = profilesByEnvironment.get(member.environmentId);
+            return profile ? [profile] : [];
+          }),
+        ),
+      ]
+    : [];
+  const profileNames = groupProfiles.map(profileName).join(", ");
+  const accent = useEnhancedColors() ? projectAccentColor(group) : null;
+  const animated = useEnhancedAnimations();
   return (
     <li
       data-testid="sidebar-project-folder"
       className="group/project-folder relative mt-2 list-none first:mt-0"
     >
+      {accent ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-y-1.5 start-0 w-0.75 rounded-full bg-current",
+            accentClassName(accent),
+          )}
+        />
+      ) : null}
       <button
         type="button"
         data-sidebar-row={rowId}
@@ -139,10 +176,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         }}
         className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
-        <ProjectFavicon
+        <SidebarFolderProjectIcon
           project={group}
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="pointer-events-none size-4 shrink-0"
+          className="pointer-events-none shrink-0"
         />
         <SharedTooltipTrigger
           render={
@@ -163,6 +200,25 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         >
           {group.displayName}
         </SharedTooltipTrigger>
+        {groupProfiles.length > 0 ? (
+          <SharedTooltipTrigger
+            render={<span className="flex shrink-0 items-center gap-1" />}
+            label={profileNames}
+          >
+            {groupProfiles.map((profile) => (
+              <ProfileGlyph
+                key={profile.name ?? ""}
+                view={profile}
+                className="size-3.5 text-3xs opacity-80"
+              />
+            ))}
+            <span className="sr-only">
+              {gt({
+                context: "read after a project's name: the profile it belongs to",
+              })`, in ${{ profiles: profileNames }}`}
+            </span>
+          </SharedTooltipTrigger>
+        ) : null}
         {group.pinned ? (
           <PinIcon
             aria-label={gt`Pinned`}
@@ -170,7 +226,12 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             className="size-3 shrink-0 text-sidebar-muted-foreground"
           />
         ) : null}
-        {dot ? (
+        {dot && animated ? (
+          <>
+            <ThreadStatusIcon state={FOLDER_STATUS_STATE[dot]} />
+            <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
+          </>
+        ) : dot ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
             <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
           </span>

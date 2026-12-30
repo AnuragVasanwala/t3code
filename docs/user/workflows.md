@@ -40,6 +40,10 @@ export default workflow(
 - Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; edits to them reload the workflows that import them).
 - **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
 
+### Build one on a canvas
+
+On web and desktop, **Workflow builder** in the command palette opens a canvas of nodes: a trigger (manual, schedule or webhook), agent steps with their provider, model and instructions, and the connections between them. In a step's instructions, `{{trigger}}` stands for what started the run and `{{step-name}}` for an earlier step's reply. Saving writes a regular workflow file to the workflows folder, so the builder and hand-written files can be used side by side.
+
 ## Wait for delegated work
 
 If a later step needs the result of delegated work, give `T3.agent` a `returns` schema. In the `brief`, tell the agent to end its turn while it waits and call `t3_submit_output` when the result arrives.

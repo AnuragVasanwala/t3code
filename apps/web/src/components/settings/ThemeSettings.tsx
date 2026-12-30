@@ -41,6 +41,7 @@ import {
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { COMFORT_THEME, VSCODE_THEMES } from "~/bundledThemes/bundledThemes";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
@@ -878,6 +879,46 @@ export function ThemeLibrary({
     </div>
   );
 
+  const renderBundledThemes = (
+    title: string,
+    description: string,
+    themes: ReadonlyArray<ThemeDefinition>,
+  ) => (
+    <>
+      <div className="px-3 pt-5 sm:px-4">
+        <h3 className="text-base font-semibold text-foreground">{title}</h3>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </div>
+      <div
+        className="grid w-full gap-2"
+        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 16rem), 1fr))" }}
+      >
+        {themes.map((bundled) => (
+          <ThemeLibraryCard
+            activeModes={pickedModesFor(bundled.id)}
+            isActive={false}
+            key={bundled.id}
+            onDuplicate={() =>
+              openThemeEditor({
+                editingThemeId: null,
+                seedThemeId: bundled.id,
+                seedName: gt`${{ label: bundled.label }} copy`,
+                initialAppearance,
+              })
+            }
+            onUse={() => {
+              const half = singleAppearanceOf(bundled);
+              if (half === null) persistTheme(bundled.id);
+              else assignHalf(half, bundled.id);
+            }}
+            onUseMode={handlePairPick(bundled.id)}
+            theme={getThemeCardDefinition(bundled)}
+          />
+        ))}
+      </div>
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
@@ -909,6 +950,16 @@ export function ThemeLibrary({
         </div>
       </div>
       {renderPairGrid()}
+      {renderBundledThemes(
+        gt`For long sessions`,
+        gt`Soft backgrounds with 7:1 text and code, and code colors that stay apart with red-green color blindness.`,
+        [COMFORT_THEME],
+      )}
+      {renderBundledThemes(
+        gt`From VS Code`,
+        gt`The color themes that ship with VS Code, with their code and terminal colors. A theme with one mode sets only that half.`,
+        VSCODE_THEMES,
+      )}
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();

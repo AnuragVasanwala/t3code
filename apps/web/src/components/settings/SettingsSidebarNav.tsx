@@ -35,6 +35,8 @@ import {
   SmartphoneIcon,
   WrenchIcon,
   XIcon,
+  UsersRoundIcon,
+  BrainCircuitIcon,
 } from "lucide-react";
 import { isHiddenSettingsPhrase } from "@t3tools/client-runtime/hidden-settings";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
@@ -59,6 +61,9 @@ import {
   SidebarInput,
 } from "../ui/sidebar";
 import { scrollToSettingsTarget } from "./settingsLayout";
+import { SettingsPartHeading, SettingsProfilePicker } from "./SettingsProfile";
+import { splitSettingsNavGroups } from "./settingsParts";
+import { useHiddenProfileEnvironmentIds, useProfileView } from "../profiles/profileView";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
   searchSettings,
@@ -126,6 +131,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/labs": FlaskConicalIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
+  "/settings/profiles": UsersRoundIcon,
+  "/settings/orchestrator": BrainCircuitIcon,
 };
 
 // Detail pages without a nav entry highlight the page that links to them.
@@ -159,9 +166,15 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const isNarrow = useMediaQuery("(width < 48rem)");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
-  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
+  const profilesEnabled = useProfileView().enabled;
+  const hiddenEnvironmentIds = useHiddenProfileEnvironmentIds();
+  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom).filter(
+    ({ environmentId }) => !hiddenEnvironmentIds.has(environmentId),
+  );
   const searchableItems = useAvailableSettingsSearchItems();
-  const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment());
+  const allNavGroups = settingsNavGroups(useHasSecretProvidersEnvironment());
+  const navGroups: ReturnType<typeof splitSettingsNavGroups<(typeof allNavGroups)[number]>> =
+    profilesEnabled ? splitSettingsNavGroups(allNavGroups) : allNavGroups;
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;
@@ -348,6 +361,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       <SidebarContent className="overflow-x-hidden">
         <SidebarGroup>
           <div className="flex flex-col gap-2">
+            <SettingsProfilePicker compact={!compactSearchOpen} />
             <div
               className={cn(
                 "flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
@@ -520,9 +534,12 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   })}
                   {navGroups.map((group, index) => (
                     <div
-                      key={group.heading}
+                      key={`${group.part ?? ""}${group.heading}`}
                       className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0"
                     >
+                      {group.part ? (
+                        <SettingsPartHeading part={group.part} compact={!compactSearchOpen} />
+                      ) : null}
                       <h3
                         id={`settings-nav-group-${index}`}
                         className={cn(

@@ -1235,6 +1235,7 @@ export const Composer = memo(function Composer(props: {
     holdsOnlyText: attachments.length === 0,
     sideChat: props.run !== undefined && props.onSend === undefined && !redirectsApproval,
     usageLimits: local.offersUsageLimits,
+    driver: local.provider?.driver,
     codexFeedback: local.codexFeedback && !redirectsApproval,
     fork: local.handlesFork,
     freshSession: local.offersFreshSession && !redirectsApproval,
@@ -1291,7 +1292,11 @@ export const Composer = memo(function Composer(props: {
       );
       return;
     }
-    if (local.offersUsageLimits && sending.length === 0 && isUsageLimitsCommand(text)) {
+    if (
+      local.offersUsageLimits &&
+      sending.length === 0 &&
+      isUsageLimitsCommand(text, local.provider?.driver)
+    ) {
       clearDraft();
       setUsageOpenedAt(Date.now());
       return;

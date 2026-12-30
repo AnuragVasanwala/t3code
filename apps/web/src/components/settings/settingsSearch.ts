@@ -24,6 +24,8 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
+  | "/settings/profiles"
+  | "/settings/orchestrator"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -135,6 +137,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/archived": msg({
     context: "noun, settings page of archived threads",
   })`Archive`,
+  "/settings/profiles": msg("Profiles"),
+  "/settings/orchestrator": msg("Orchestrator"),
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -157,6 +161,11 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     headingHidden: true,
     paths: [
       "/settings/general",
+      // Profiles need the desktop app; the preload exposes them before this loads.
+      ...(typeof window !== "undefined" && window.desktopBridge?.profiles
+        ? (["/settings/profiles"] as const)
+        : []),
+      "/settings/orchestrator",
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
@@ -404,6 +413,25 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "vscode-themes",
+    title: msg("VS Code themes"),
+    to: "/settings/appearance",
+    searchTerms: [msg("vscode comfort long sessions monokai solarized high contrast colors")],
+    targetId: "appearance",
+  },
+  {
+    id: "code-contrast",
+    title: msg("Code contrast"),
+    to: "/settings/appearance",
+    searchTerms: [msg("syntax highlighting readable accessibility wcag theme colors")],
+  },
+  {
+    id: "file-icons",
+    title: msg("File icons"),
+    to: "/settings/appearance",
+    searchTerms: [msg("vs code vscode seti icon theme files tree explorer")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
@@ -534,6 +562,38 @@ const SETTINGS_ROWS = [
     title: msg("Navigation entries"),
     to: "/settings/general",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+  },
+  {
+    id: "orchestrator",
+    title: msg("Orchestrator"),
+    to: "/settings/orchestrator",
+    searchTerms: [msg("main agent delegate tasks memory model effort provider")],
+  },
+  {
+    id: "sidebar-usage-limits",
+    title: msg("Usage limits in the sidebar"),
+    to: "/settings/general",
+    searchTerms: [msg("quota remaining reset session weekly claude codex gemini cursor overview")],
+  },
+  {
+    id: "sidebar-icon-size",
+    title: msg("Icon size"),
+    to: "/settings/appearance",
+    searchTerms: [msg("sidebar icons larger bigger small project thread profile")],
+  },
+  {
+    id: "enhanced-colors",
+    title: msg("Enhanced colors"),
+    to: "/settings/appearance",
+    searchTerms: [msg("colours vivid icons folder tree project color accent visual")],
+  },
+  {
+    id: "enhanced-animations",
+    title: msg("Enhanced animations"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("motion animated status icons thinking working needs attention done failed progress"),
+    ],
   },
   {
     id: "project-order",
@@ -671,6 +731,22 @@ const SETTINGS_ROWS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
+  },
+  {
+    id: "agent-messages",
+    title: msg("Messages between agents"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta agent id talk to each other pass data mcp tool send text profiles")],
+  },
+  {
+    id: "agent-messages-limit",
+    title: msg("Messages without you"),
+    to: "/settings/labs",
+    // Shown only while agent messages are on, so search lands on the switch that turns them on.
+    targetId: "agent-messages",
+    scope: "environment-defaults",
+    searchTerms: [msg("agent messages limit cap maximum unattended guard rail ask me")],
   },
   {
     id: "background-compaction-beta",
@@ -2090,6 +2166,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
+  "/settings/profiles": null,
+  "/settings/orchestrator": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([

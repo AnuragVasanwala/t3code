@@ -7,6 +7,11 @@ import { T3_FILE_ICON_SPRITE, T3_PIERRE_ICONS } from "@t3tools/shared/fileTreeIc
 import { fileIconPathForMimeType } from "@t3tools/shared/mediaPreview";
 import { fileBasename } from "@t3tools/shared/path";
 
+import {
+  activeFileIconSet,
+  subscribeToFileIconSet,
+  type FileIconSet,
+} from "~/bundledThemes/fileIconSet";
 import type { ContextChipAccentKind } from "~/lib/contextChipAccents";
 
 export interface PierreIconResolution {
@@ -21,6 +26,18 @@ export { T3_PIERRE_ICONS };
 const icons: FileTreeIcons = T3_PIERRE_ICONS;
 
 const completeIconResolver = createFileTreeIconResolver(icons);
+
+let setResolver: { set: FileIconSet; resolver: typeof completeIconResolver } | null = null;
+
+/** The chosen set's icon. Files without one get the `default` token, as in the built-in set. */
+function resolveChosenIcon(pathValue: string, set: FileIconSet): PierreIconResolution | null {
+  if (set.file === null) return resolveFileIcon(pathValue);
+  if (setResolver?.set !== set) {
+    setResolver = { set, resolver: createFileTreeIconResolver(set.icons) };
+  }
+  const icon = setResolver.resolver.resolveIcon("file-tree-icon-file", pathValue);
+  return icon.name === set.file ? { ...icon, token: "default" } : icon;
+}
 
 const LANGUAGE_EXTENSION_ALIASES: Record<string, string> = {
   bash: "sh",
@@ -65,11 +82,15 @@ export function resolvePierreIconForEntry(
   pathValue: string,
   kind: "file" | "directory",
   mimeType?: string,
+  // A component passes the set it subscribed to; React Compiler would cache a hidden read.
+  set: FileIconSet = activeFileIconSet(),
 ): PierreIconResolution | null {
-  if (kind === "directory") return null;
-  const icon = resolveFileIcon(pathValue);
+  if (kind === "directory") {
+    return set.folder === null ? null : { name: set.folder, token: "default" };
+  }
+  const icon = resolveChosenIcon(pathValue, set);
   return icon?.token === "default" && mimeType
-    ? resolveFileIcon(fileIconPathForMimeType(pathValue, mimeType))
+    ? resolveChosenIcon(fileIconPathForMimeType(pathValue, mimeType), set)
     : icon;
 }
 
@@ -92,7 +113,7 @@ const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {
 };
 
 export function documentChipKindForFileName(fileName: string) {
-  const icon = resolvePierreIconForEntry(fileName, "file");
+  const icon = resolveFileIcon(fileName);
   return icon ? DOCUMENT_CHIP_KINDS[icon.name] : undefined;
 }
 
@@ -104,15 +125,29 @@ export function hasSpecificPierreIconForFileName(fileName: string): boolean {
 export function ensurePierreIconSprite(
   target = typeof document === "undefined" ? undefined : document,
 ): void {
-  if (!target?.body || target.getElementById(PIERRE_ICON_SPRITE_ID)) return;
+  if (!target?.body) return;
+  addSprite(
+    target,
+    PIERRE_ICON_SPRITE_ID,
+    () => `${getBuiltInSpriteSheet("complete")}${T3_FILE_ICON_SPRITE}`,
+  );
+  const { id, sprite } = activeFileIconSet();
+  if (sprite !== null) addSprite(target, `${PIERRE_ICON_SPRITE_ID}-${id}`, () => sprite);
+}
+
+// A chosen set loads after the first icons are on screen.
+subscribeToFileIconSet(() => ensurePierreIconSprite());
+
+function addSprite(target: Document, id: string, markup: () => string): void {
+  if (target.getElementById(id)) return;
   const container = target.createElement("div");
-  container.id = PIERRE_ICON_SPRITE_ID;
+  container.id = id;
   container.setAttribute("aria-hidden", "true");
   container.style.position = "absolute";
   container.style.width = "0";
   container.style.height = "0";
   container.style.overflow = "hidden";
   container.style.pointerEvents = "none";
-  container.innerHTML = `${getBuiltInSpriteSheet("complete")}${T3_FILE_ICON_SPRITE}`;
+  container.innerHTML = markup();
   target.body.append(container);
 }

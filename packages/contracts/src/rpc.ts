@@ -140,6 +140,15 @@ import {
   AgentSessionScanError,
 } from "./agentSessions.ts";
 import {
+  ProjectSessionError,
+  ProjectSessionResumeInput,
+  ProjectSessionResumeResult,
+  ProjectSessionsListInput,
+  ProjectSessionsListResult,
+} from "./projectSessions.ts";
+import { SessionRequestAnswerInput, SessionRequestError } from "./sessionRequest.ts";
+import { AgentMessageAnswerInput, AgentMessageError } from "./agentMessages.ts";
+import {
   AssetAccessError,
   AssetCreateUrlInput,
   AssetCreateUrlResult,
@@ -475,6 +484,8 @@ import {
   WorkflowRunDetail,
   WorkflowRunGetInput,
   WorkflowRunResumeInput,
+  WorkflowRunStartInput,
+  WorkflowRunStartResult,
   WorkflowRunsAbout,
   WorkflowRunsAboutInput,
   WorkflowCounts,
@@ -569,6 +580,10 @@ export const WS_METHODS = {
   filesystemGetMetadata: "filesystem.getMetadata",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
+  projectSessionsList: "projectSessions.list",
+  projectSessionsResume: "projectSessions.resume",
+  projectSessionsAnswerRequest: "projectSessions.answerRequest",
+  agentMessagesAnswer: "agentMessages.answer",
   assetsCreateUrl: "assets.createUrl",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
@@ -718,6 +733,7 @@ export const WS_METHODS = {
   workflowsAbout: "workflows.about",
   workflowsAnswer: "workflows.answer",
   workflowsResume: "workflows.resume",
+  workflowsStart: "workflows.start",
   workflowsCancel: "workflows.cancel",
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
@@ -1981,6 +1997,28 @@ const WsAgentSessionsScanRpc = Rpc.make(WS_METHODS.agentSessionsScan, {
   error: Schema.Union([AgentSessionScanError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectSessionsListRpc = Rpc.make(WS_METHODS.projectSessionsList, {
+  payload: ProjectSessionsListInput,
+  success: ProjectSessionsListResult,
+  error: Schema.Union([ProjectSessionError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectSessionsResumeRpc = Rpc.make(WS_METHODS.projectSessionsResume, {
+  payload: ProjectSessionResumeInput,
+  success: ProjectSessionResumeResult,
+  error: Schema.Union([ProjectSessionError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectSessionsAnswerRequestRpc = Rpc.make(WS_METHODS.projectSessionsAnswerRequest, {
+  payload: SessionRequestAnswerInput,
+  error: Schema.Union([SessionRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentMessagesAnswerRpc = Rpc.make(WS_METHODS.agentMessagesAnswer, {
+  payload: AgentMessageAnswerInput,
+  error: Schema.Union([AgentMessageError, EnvironmentAuthorizationError]),
+});
+
 const WsAgentSessionsImportRpc = Rpc.make(WS_METHODS.agentSessionsImport, {
   payload: AgentSessionImportInput,
   success: AgentSessionImportResult,
@@ -2664,6 +2702,12 @@ const WsWorkflowsResumeRpc = Rpc.make(WS_METHODS.workflowsResume, {
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
 });
 
+const WsWorkflowsStartRpc = Rpc.make(WS_METHODS.workflowsStart, {
+  payload: WorkflowRunStartInput,
+  success: WorkflowRunStartResult,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
   payload: WorkflowRunCancelInput,
   error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
@@ -2911,6 +2955,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsAboutRpc,
   WsWorkflowsAnswerRpc,
   WsWorkflowsResumeRpc,
+  WsWorkflowsStartRpc,
   WsWorkflowsCancelRpc,
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
@@ -3004,6 +3049,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsFilesystemGetMetadataRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
+  WsProjectSessionsListRpc,
+  WsProjectSessionsResumeRpc,
+  WsProjectSessionsAnswerRequestRpc,
+  WsAgentMessagesAnswerRpc,
   WsAssetsCreateUrlRpc,
   WsAssetsPersistChatAttachmentsRpc,
   WsAttachmentsCreateUploadUrlRpc,

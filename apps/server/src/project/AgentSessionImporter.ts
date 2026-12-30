@@ -183,6 +183,8 @@ const make = Effect.gen(function* () {
   const ceiling = settingsService.managedPolicy?.limits?.maxRuntimeMode;
   const importRecentAgentThreads = Effect.fn("importRecentAgentThreadsV2")(function* (
     input: AgentSessionImportInput,
+    /** Imports this transcript alone and leaves its thread active, for a session being resumed. */
+    onlyFilePath?: string,
   ) {
     const project = yield* projects.getById(input.projectId).pipe(
       Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-projects", cause })),
@@ -204,7 +206,7 @@ const make = Effect.gen(function* () {
     // Imports run in full access, except under a policy ceiling: then in the project's default,
     // which the policy keeps under it, so imported threads never sit above the ceiling.
     const runtimeMode =
-      ceiling === undefined
+      ceiling === undefined && onlyFilePath === undefined
         ? DEFAULT_RUNTIME_MODE
         : yield* settingsService.getSettings.pipe(
             Effect.mapError(
@@ -213,7 +215,7 @@ const make = Effect.gen(function* () {
             Effect.map((settings) => {
               const mode = resolveProjectSettings(settings, input.projectId, project).settings
                 .defaultRuntimeMode;
-              return isRuntimeModeAbove(mode, ceiling) ? ceiling : mode;
+              return ceiling !== undefined && isRuntimeModeAbove(mode, ceiling) ? ceiling : mode;
             }),
           );
     const runtimeRows = yield* runtimes
@@ -250,7 +252,7 @@ const make = Effect.gen(function* () {
         }
       }
     }
-    const outcomes = scanner.recentThreads(project.workspaceRoot, completedSources);
+    const outcomes = scanner.recentThreads(project.workspaceRoot, completedSources, onlyFilePath);
     const importedThreadIds = new Set<ThreadId>();
     let importedCount = 0;
     let skippedCount = 0;
@@ -460,9 +462,9 @@ const make = Effect.gen(function* () {
             createdAt,
             updatedAt,
             archivedAt: null,
-            settledOverride: "settled",
-            settledAt: updatedAt,
-            unsettledAt: null,
+            settledOverride: onlyFilePath === undefined ? "settled" : "active",
+            settledAt: onlyFilePath === undefined ? updatedAt : null,
+            unsettledAt: onlyFilePath === undefined ? null : yield* DateTime.now,
             snoozedUntil: null,
             snoozedAt: null,
             pinnedAt: null,

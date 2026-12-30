@@ -3,6 +3,7 @@ import {
   isForkComposerCommand,
   parseSideChatCommand,
 } from "@t3tools/shared/composerTrigger";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { msg } from "gt-i18n";
 
@@ -73,6 +74,8 @@ export function composerRunsDraftLocally(input: {
   readonly holdsOnlyText: boolean;
   readonly sideChat: boolean;
   readonly usageLimits: boolean;
+  /** The provider the draft goes to, which decides whether `/usage` is the app's command. */
+  readonly driver?: ServerProvider["driver"] | null | undefined;
   readonly codexFeedback: boolean;
   readonly freshSession: boolean;
   readonly fork: boolean;
@@ -81,7 +84,7 @@ export function composerRunsDraftLocally(input: {
   if (!input.holdsOnlyText) return false;
   const commandText = input.commandText ?? input.text;
   return (
-    (input.usageLimits && isUsageLimitsCommand(input.text)) ||
+    (input.usageLimits && isUsageLimitsCommand(input.text, input.driver)) ||
     (input.codexFeedback && parseCodexFeedbackCommand(commandText) !== null) ||
     (input.fork && isForkComposerCommand(commandText)) ||
     (input.freshSession && isClearComposerCommand(commandText))

@@ -753,6 +753,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "session-ask": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Asked to give work to ${{ count }} session`,
+                other: part`Asked to give work to ${{ count }} sessions`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to ask for ${{ count }} session`,
+                other: part`Tried to ask for ${{ count }} sessions`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "agent-send": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Wrote to ${{ count }} agent`,
+                other: part`Wrote ${{ count }} messages to agents`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to write to ${{ count }} agent`,
+                other: part`Tried to write ${{ count }} messages to agents`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "environment-link": {
       const count = selected.length;
       label = done

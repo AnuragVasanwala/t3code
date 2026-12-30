@@ -8,6 +8,15 @@ On web and desktop, open **Projects** beside Search. If you have multiple enviro
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 
+## Group threads by project
+
+On web and desktop, the tree button beside Search groups threads under their project folder. Each folder shows the project's icon, and each thread shows its provider's logo or the icon you chose.
+
+- **Status:** each task shows its state as a colored icon: thinking, working (with the current step), needs you, done, failed, limited or waiting. The state is also named in text. Turn the motion off with **Settings → Appearance → Enhanced animations**; nothing moves while your system asks for reduced motion.
+- **Settled threads:** the list-check button beside the tree button shows settled threads inside their folders, below the active ones.
+- **Thread icons:** right-click a thread and choose **Change icon…**. Thread icons are kept on this device.
+- **Earlier sessions:** a project folder lists sessions that ran in its directory outside T3 Code. Click one to resume it as a thread. No model runs until you send a message, and the provider's files are never changed.
+
 ## Start a thread
 
 - **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.

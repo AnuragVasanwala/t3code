@@ -4,7 +4,7 @@ import {
   isProjectFaviconFallbackUrl,
 } from "@t3tools/shared/projectFavicon";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectIconOverride } from "@t3tools/contracts/project";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
 import { FolderCodeIcon, ListTreeIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { createElement, lazy, Suspense, useState } from "react";
@@ -14,6 +14,9 @@ import { projectFaviconUrlAtom, refreshProjectFaviconUrl } from "../state/assets
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
 import { ProjectMonogram } from "./ProjectMonogram";
+import { IconImage } from "./IconImage";
+import { useEnhancedColors, useProjectImage } from "~/state/localIcons";
+import { accentClassName } from "./enhancedColors";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
 
@@ -64,24 +67,39 @@ function renderExplicitProjectIcon(
     );
   }
   if (icon?.kind === "lucide") {
-    const colorClassName = projectIconColorClassName(icon.color);
-    const iconClassName = cn(
-      "inline-flex size-3.5 shrink-0 items-center justify-center",
-      colorClassName,
-      className,
-    );
-    return (
-      <span aria-hidden="true" className={iconClassName}>
-        <Suspense fallback={<DynamicProjectIconFallback />}>
-          <LucideProjectIcon name={icon.name} className={cn("size-full", colorClassName)} />
-        </Suspense>
-      </span>
-    );
+    return <ProjectLucideIcon name={icon.name} color={icon.color} className={className} />;
   }
   return null;
 }
 
+function ProjectLucideIcon(props: {
+  name: Extract<ProjectIconOverride, { kind: "lucide" }>["name"];
+  color: ProjectIconColor;
+  className: string | undefined;
+}) {
+  const colorClassName = useEnhancedColors()
+    ? accentClassName(props.color)
+    : projectIconColorClassName(props.color);
+  return (
+    <span
+      aria-hidden="true"
+      data-own-color
+      className={cn(
+        "inline-flex size-3.5 shrink-0 items-center justify-center",
+        colorClassName,
+        props.className,
+      )}
+    >
+      <Suspense fallback={<DynamicProjectIconFallback />}>
+        <LucideProjectIcon name={props.name} className={cn("size-full", colorClassName)} />
+      </Suspense>
+    </span>
+  );
+}
+
 export function ProjectFavicon(input: ProjectFaviconProps) {
+  const image = useProjectImage(input.project);
+  if (image) return <IconImage src={image.src} className={input.className} />;
   const explicit = renderExplicitProjectIcon(input.project.projectIcon, input.className);
   if (explicit !== null) return explicit;
   if (input.defer) return <DeferredAutomaticProjectFavicon {...input} />;

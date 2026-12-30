@@ -93,6 +93,12 @@ import {
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
+import * as SessionRequests from "../project/SessionRequests.ts";
+import * as AgentMessages from "../agentMessages/AgentMessages.ts";
+import * as SessionHandlers from "./toolkits/session/handlers.ts";
+import { SessionToolkit } from "./toolkits/session/tools.ts";
+import * as AgentMessageHandlers from "./toolkits/agentMessage/handlers.ts";
+import { AgentMessageToolkit } from "./toolkits/agentMessage/tools.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import * as Feedback from "../feedback/FeedbackService.ts";
@@ -396,6 +402,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       threadGroups: false,
     })),
   );
+  const sessionRequests = yield* Effect.serviceOption(SessionRequests.SessionRequests);
+  const agentMessages = yield* Effect.serviceOption(AgentMessages.AgentMessages);
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
@@ -560,6 +568,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
+    const orchestrator =
+      limited.thread !== undefined &&
+      limited.thread.subagent !== true &&
+      Option.isSome(sessionRequests) &&
+      (yield* sessionRequests.value.isOrchestratorThread(limited.thread.threadId));
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
@@ -571,6 +584,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback,
       workflows,
       threadGroups,
+      orchestrator,
+      ...(Option.isSome(agentMessages) && (yield* agentMessages.value.enabled)
+        ? { agentMessages: agentMessages.value }
+        : {}),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1881,6 +1898,15 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     registrations,
   }).pipe(Layer.provide(layerMcpAuthMiddleware));
 
+/** Outside layerTools: only the orchestrator's agent lists these, never the clients its budget measures. */
+const layerSessionToolkit = servedToolkitRegistration(SessionToolkit, SessionHandlers.layer);
+
+/** Outside layerTools too: these are listed only while Labs → Agent messages is on. */
+const layerAgentMessageToolkit = servedToolkitRegistration(
+  AgentMessageToolkit,
+  AgentMessageHandlers.layer,
+);
+
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
@@ -2199,7 +2225,11 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
-    Layer.provide(ToolFailures.layer),
-  ),
+  Layer.mergeAll(
+    layerTools,
+    layerSessionToolkit,
+    layerAgentMessageToolkit,
+    layerToolSearch,
+    layerMilestoneEvents,
+  ).pipe(Layer.provide(ToolFailures.layer)),
 );

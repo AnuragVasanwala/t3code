@@ -5,6 +5,12 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 - **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile.
 - **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
 
+## Limits where you work
+
+- **Sidebar** (web/desktop): one row per connected provider shows the limit that runs out first and what is left of it. Click it for every limit, its reset time, the plan and the signed-in account. Turn it off with **Settings → General → Usage limits in the sidebar**.
+- **Composer and thread:** the meter in the composer shows what the open thread has used and its provider's limits.
+- **Provider commands:** the answer to a command such as `/usage` is shown as a card instead of plain text.
+
 ## Understand your usage
 
 Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code from your selected environments. Estimates reflect API-equivalent rates (not your subscription bill); **Premium** shows Fast/Ultrafast surcharge, and **Other** shows unsplit provider-reported costs.
