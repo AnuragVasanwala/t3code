@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import type { DesktopBackendBootstrap } from "@t3tools/contracts/desktopBootstrap";
 import type { OtlpEndpointSource } from "@t3tools/contracts/server";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
@@ -106,6 +107,8 @@ export class ServerConfig extends Context.Service<
     readonly desktopBootstrapToken: string | undefined;
     readonly desktopBootstrapSecret?: string | undefined;
     readonly desktopReadinessSecret?: string | undefined;
+    /** The desktop profile this server runs for, and where to find the app's others. */
+    readonly desktopProfile?: DesktopBackendBootstrap["desktopProfile"] | undefined;
     readonly shellEnvironmentPrepared?: boolean | undefined;
     readonly desktopTelemetryFd?: number | undefined;
     readonly desktopTelemetryControlFd?: number | undefined;

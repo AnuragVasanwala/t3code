@@ -412,6 +412,9 @@ export const make = Effect.gen(function* () {
           ...(machine === null ? {} : { machine }),
         },
         ...(alwaysOn === undefined ? {} : { alwaysOn }),
+        ...(serverConfig.desktopProfile?.name == null
+          ? {}
+          : { profileName: serverConfig.desktopProfile.name }),
         capabilities: { ...baseDescriptor.capabilities, agentActivityPublishing },
       };
     }),
