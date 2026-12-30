@@ -46,6 +46,7 @@ import * as DesktopSnapShot from "../snapShot/DesktopSnapShot.ts";
 import * as DesktopTray from "../window/DesktopTray.ts";
 import * as DesktopWslBackend from "../wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
+import * as DesktopProfileBackends from "../backend/DesktopProfileBackends.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { msg } from "gt-i18n";
@@ -381,6 +382,11 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   }
   yield* startAppActivation;
   yield* Effect.forkScoped((yield* DesktopWslBackend.DesktopWslBackend).reconcile);
+  // Optional so hosts and tests without profiles start unchanged.
+  const profileBackends = yield* Effect.serviceOption(
+    DesktopProfileBackends.DesktopProfileBackends,
+  );
+  if (Option.isSome(profileBackends)) yield* Effect.forkScoped(profileBackends.value.reconcile);
 });
 
 const startup = Effect.gen(function* () {
