@@ -579,6 +579,14 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("colours vivid icons folder tree project color accent visual")],
   },
   {
+    id: "enhanced-animations",
+    title: msg("Enhanced animations"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("motion animated status icons thinking working needs attention done failed progress"),
+    ],
+  },
+  {
     id: "project-order",
     title: msg("Project order"),
     to: "/settings/general",

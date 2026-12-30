@@ -1,5 +1,12 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  FolderTreeIcon,
+  ListChecksIcon,
+  ListXIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -9,6 +16,8 @@ import {
 } from "react";
 import { useStore } from "zustand";
 
+import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
+import { useSettledInTree } from "./settledInTree";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
@@ -92,8 +101,13 @@ export function SidebarThreadHeader({
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center">
-        {hasProjects ? projectScope : null}
+      <div className="flex shrink-0 items-center gap-0.5">
+        {/* Holds its place until projects load, so the search field never resizes. */}
+        <div className={cn("flex items-center gap-0.5", !hasProjects && "invisible")}>
+          <SidebarProjectTreeToggle />
+          <SidebarSettledInTreeToggle />
+          {projectScope}
+        </div>
         <SidebarHeaderIconButton
           label={gt`New thread`}
           tooltip={
@@ -160,6 +174,41 @@ function SidebarSearchInput({
       }
       className="min-w-0 flex-1"
     />
+  );
+}
+
+/** Switches the thread list between project folders and one list. */
+function SidebarProjectTreeToggle() {
+  const gt = useGT();
+  const enabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  return (
+    <SidebarHeaderIconButton
+      label={gt`Group threads by project`}
+      aria-pressed={enabled}
+      variant={enabled ? "outline" : "default"}
+      onClick={() => updateClientSettings({ boringSidebarEnabled: !enabled })}
+    >
+      <FolderTreeIcon />
+    </SidebarHeaderIconButton>
+  );
+}
+
+/** In the project tree: lists settled threads in their folders, or folds them away. */
+function SidebarSettledInTreeToggle() {
+  const gt = useGT();
+  const tree = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const [shown, setShown] = useSettledInTree();
+  const active = tree && shown;
+  return (
+    <SidebarHeaderIconButton
+      label={shown ? gt`Hide settled threads in folders` : gt`Show settled threads in folders`}
+      aria-pressed={active}
+      variant={active ? "outline" : "default"}
+      disabled={!tree}
+      onClick={() => setShown(!shown)}
+    >
+      {shown ? <ListChecksIcon /> : <ListXIcon />}
+    </SidebarHeaderIconButton>
   );
 }
 

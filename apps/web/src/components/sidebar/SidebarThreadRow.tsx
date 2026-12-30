@@ -141,6 +141,17 @@ import {
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import { LiveThreadStatus, useJustFinished } from "../threadStatus/LiveThreadStatus";
+import { ThreadStatusIcon } from "../threadStatus/ThreadStatusIcon";
+import {
+  sidebarIconClassName,
+  useEnhancedAnimations,
+  useEnhancedColors,
+  useSidebarIconSize,
+  useThreadIcon,
+} from "~/state/localIcons";
+import { accentClassName, projectAccentColor } from "../enhancedColors";
+import { SidebarIconGlyph } from "./SidebarIconGlyph";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -312,6 +323,70 @@ export function SidebarProviderStack(props: {
         );
       })}
       {current}
+    </span>
+  );
+}
+
+/**
+ * Leads a thread in a project folder: the icon picked for the thread, otherwise the logo of the
+ * provider it runs on, in that provider's color.
+ */
+function ThreadLeadingGlyph(props: {
+  threadKey: string;
+  thread: SidebarThreadSummary;
+  providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
+}) {
+  const icon = useThreadIcon(props.threadKey);
+  const size = sidebarIconClassName(useSidebarIconSize());
+  if (icon) return <SidebarIconGlyph icon={icon} className={cn(size, "shrink-0")} />;
+  const stack = resolveThreadProviderStack(props.thread);
+  const entry = props.providerEntryByInstanceId.get(stack[stack.length - 1]!);
+  if (!entry) return <span aria-hidden className={cn(size, "shrink-0")} />;
+  return (
+    <ProviderInstanceIcon
+      driverKind={entry.driverKind}
+      displayName={entry.displayName}
+      accentColor={entry.accentColor}
+      acpRegistryAgentId={entry.acpRegistryAgentId}
+      acpRegistryIconUrl={entry.acpRegistryIconUrl}
+      showBadge={shouldShowInstanceBadge(entry, props.providerEntryByInstanceId.values())}
+      size="compact"
+      iconClassName={size}
+    />
+  );
+}
+
+/** A folder's tree line: it runs down from under the project icon to each thread. */
+function ThreadTreeRail(props: {
+  isActive: boolean;
+  lastInGroup: boolean;
+  project: EnvironmentProject | null;
+}) {
+  const large = useSidebarIconSize() === "large";
+  // Enhanced colors draw the line in the project's color, so a folder's threads read as one.
+  const accent = useEnhancedColors() && props.project ? projectAccentColor(props.project) : null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute -top-px bottom-0 z-10 w-3",
+        accent ? accentClassName(accent) : "text-sidebar-foreground",
+        large
+          ? "start-[calc(var(--sidebar-row-content-inset)+--spacing(2.5))]"
+          : "start-[calc(var(--sidebar-row-content-inset)+--spacing(2))]",
+        accent
+          ? props.isActive
+            ? "opacity-100"
+            : "opacity-70"
+          : props.isActive
+            ? "opacity-35"
+            : "opacity-20",
+      )}
+    >
+      {props.lastInGroup ? null : (
+        <span className="absolute inset-y-0 start-0 border-s border-current" />
+      )}
+      <span className="absolute start-0 top-0 h-[calc(--spacing(4.5)+1px)] w-full rounded-es border-s border-b border-current" />
     </span>
   );
 }
@@ -718,6 +793,8 @@ export function TopStatusIcon(props: {
   icon: keyof typeof TOP_STATUS_ICONS;
   className?: string | undefined;
 }) {
+  const animated = useEnhancedAnimations();
+  if (animated) return <ThreadStatusIcon state={props.icon} />;
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
   return (
@@ -846,7 +923,7 @@ export function resolveSidebarThreadStatus(
 export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
-  thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+  thread: Pick<SidebarThreadSummary, "environmentId" | "id" | "latestRun" | "runtime">;
 }) {
   const { topStatus, status, thread } = props;
   const durationStart =
@@ -855,6 +932,18 @@ export function ThreadTopStatusLabel(props: {
       : status === "waiting"
         ? (thread.latestRun?.completedAt ?? null)
         : null;
+  const animated = useEnhancedAnimations();
+  if (animated) {
+    return (
+      <LiveThreadStatus thread={thread} status={status} topStatus={topStatus}>
+        {durationStart === null ? null : (
+          <span aria-hidden className="-ms-0.5">
+            <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
+          </span>
+        )}
+      </LiveThreadStatus>
+    );
+  }
   return (
     <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
       <TopStatusIcon icon={topStatus.icon} />
@@ -1115,12 +1204,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
-    thread,
-    lastVisitedAt,
-    props.wokeAt,
-    gt,
-  );
+  const {
+    isUnread,
+    status,
+    isWoke,
+    topStatus: rowStatus,
+  } = resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt);
+  const animated = useEnhancedAnimations();
+  const justFinished = useJustFinished(thread, status) && animated;
+  const topStatus =
+    rowStatus ??
+    (justFinished
+      ? resolveThreadStatusPresentation(gt, { status, goal: false, woke: false, unread: true })
+      : null);
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -1916,7 +2012,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
-          outline && "relative",
+          (outline || inFolder) && "relative",
         )}
       >
         {outline && props.dragInGroup !== false ? (
@@ -1936,6 +2032,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {/* Meets the middle of the title line at any interface font size. */}
             <span className="absolute start-0 top-0 h-[calc(--spacing(4.5)+1px)] w-full rounded-es border-s border-b border-current" />
           </span>
+        ) : null}
+        {inFolder && !outline && !sortable?.isDragging ? (
+          <ThreadTreeRail
+            isActive={props.isActive}
+            lastInGroup={props.lastInGroup === true}
+            project={props.project}
+          />
         ) : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
@@ -1997,6 +2100,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline && shows("projectIcon") ? projectFavicon : null}
             {draftIndicator}
+            {inFolder && !outline ? (
+              <ThreadLeadingGlyph
+                threadKey={threadKey}
+                thread={thread}
+                providerEntryByInstanceId={props.providerEntryByInstanceId}
+              />
+            ) : null}
             {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
@@ -2049,6 +2159,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
                     </span>
+                  ) : animated && inFolder && topStatus ? (
+                    <LiveThreadStatus
+                      thread={thread}
+                      status={status}
+                      topStatus={topStatus}
+                      iconOnly={outline}
+                    />
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
