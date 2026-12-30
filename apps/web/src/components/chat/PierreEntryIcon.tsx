@@ -1,6 +1,7 @@
 import { FileIcon, FolderIcon } from "lucide-react";
 import { memo } from "react";
 
+import { useFileIconSet } from "~/bundledThemes/fileIconSet";
 import { ensurePierreIconSprite, resolvePierreIconForEntry } from "../../pierre-icons";
 import { cn } from "~/lib/utils";
 
@@ -71,7 +72,8 @@ export const PierreEntryIcon = memo(function PierreEntryIcon(props: {
   theme: "light" | "dark";
   className?: string;
 }) {
-  const icon = resolvePierreIconForEntry(props.pathValue, props.kind, props.mimeType);
+  const iconSet = useFileIconSet();
+  const icon = resolvePierreIconForEntry(props.pathValue, props.kind, props.mimeType, iconSet);
 
   if (!icon) {
     return props.kind === "directory" ? (
@@ -88,6 +90,7 @@ export const PierreEntryIcon = memo(function PierreEntryIcon(props: {
       aria-hidden="true"
       data-pierre-icon={icon.name}
       data-icon-token={icon.token}
+      key={iconSet.id}
       className={cn("size-4 shrink-0", props.className)}
       style={{ color: colors?.[props.theme === "light" ? 0 : 1] }}
       viewBox="0 0 16 16"

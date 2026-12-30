@@ -214,7 +214,8 @@
           if (RESERVED_THEME_IDS.includes(themeId)) return null;
           return (
             findStoredTheme(CUSTOM_THEMES_STORAGE_KEY, themeId) ??
-            findStoredTheme(ENVIRONMENT_THEMES_STORAGE_KEY, themeId)
+            findStoredTheme(ENVIRONMENT_THEMES_STORAGE_KEY, themeId) ??
+            findStoredTheme("t3code:active-bundled-themes:v1", themeId)
           );
         };
 

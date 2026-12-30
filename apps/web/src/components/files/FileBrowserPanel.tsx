@@ -31,7 +31,7 @@ import { useTheme } from "~/hooks/useTheme";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { useFileContextMenu, type FileContextMenuAction } from "~/fileContextMenu";
 import { readLocalApi } from "~/localApi";
-import { T3_PIERRE_ICONS } from "~/pierre-icons";
+import { useFileIconSet } from "~/bundledThemes/fileIconSet";
 import {
   PIERRE_TREE_UNSAFE_CSS,
   pierreTreeStyle,
@@ -385,6 +385,7 @@ export default function FileBrowserPanel({
       onOpenFile(panelPath(selectedPath), "preview");
     }
   });
+  const { icons } = useFileIconSet();
   const { model } = useFileTree({
     composition: {
       contextMenu: {
@@ -399,7 +400,7 @@ export default function FileBrowserPanel({
     fileTreeSearchMode: "hide-non-matches",
     flattenEmptyDirectories: true,
     initialExpansion: "closed",
-    icons: T3_PIERRE_ICONS,
+    icons,
     onSelectionChange: handleSelectionChange,
     paths: [],
     renderRowDecoration: ({ item, row }) => {
@@ -418,6 +419,10 @@ export default function FileBrowserPanel({
     },
     unsafeCSS: PIERRE_TREE_UNSAFE_CSS,
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes the icon set into the imperative Pierre file tree model
+  useEffect(() => {
+    model.setIcons(icons);
+  }, [icons, model]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- makes the Pierre tree model re-render row decorations when loading directories change
   useEffect(() => {
     if (loadingDirectoriesRef.current === loadingDirectories) return;

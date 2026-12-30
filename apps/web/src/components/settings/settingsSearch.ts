@@ -404,6 +404,25 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "vscode-themes",
+    title: msg("VS Code themes"),
+    to: "/settings/appearance",
+    searchTerms: [msg("vscode comfort long sessions monokai solarized high contrast colors")],
+    targetId: "appearance",
+  },
+  {
+    id: "code-contrast",
+    title: msg("Code contrast"),
+    to: "/settings/appearance",
+    searchTerms: [msg("syntax highlighting readable accessibility wcag theme colors")],
+  },
+  {
+    id: "file-icons",
+    title: msg("File icons"),
+    to: "/settings/appearance",
+    searchTerms: [msg("vs code vscode seti icon theme files tree explorer")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
