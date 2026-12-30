@@ -78,6 +78,45 @@ export function deriveBlockedOnThreadWait(input: {
   return hasWait;
 }
 
+const ITEM_ACTIVITY: Partial<
+  Record<
+    OrchestrationV2TurnItem["type"],
+    NonNullable<OrchestrationV2ThreadShell["currentActivity"]>
+  >
+> = {
+  reasoning: "thinking",
+  assistant_message: "writing",
+  command_execution: "command",
+  file_change: "edit",
+  file_search: "search",
+  web_search: "search",
+  subagent: "delegate",
+  compaction: "compact",
+  dynamic_tool: "tool",
+};
+
+/** What the active run is doing: its newest open item, or thinking while none is open. */
+export function deriveCurrentActivity(input: {
+  readonly activeRun: Pick<OrchestrationV2Run, "id" | "status"> | null;
+  readonly turnItems: ReadonlyArray<
+    Pick<OrchestrationV2TurnItem, "runId" | "type" | "status" | "ordinal">
+  >;
+}): OrchestrationV2ThreadShell["currentActivity"] {
+  if (input.activeRun?.status !== "running") return null;
+  let latest: (typeof input.turnItems)[number] | null = null;
+  for (const item of input.turnItems) {
+    if (
+      item.runId === input.activeRun.id &&
+      item.status === "running" &&
+      ITEM_ACTIVITY[item.type] !== undefined &&
+      (latest === null || item.ordinal > latest.ordinal)
+    ) {
+      latest = item;
+    }
+  }
+  return latest === null ? "thinking" : ITEM_ACTIVITY[latest.type];
+}
+
 /** A provider instance's background subagent outlives its run and still calls tools. */
 export function hasPendingBackgroundSubagent(
   tasks: ReadonlyArray<PendingBackgroundWorkTask> | undefined,

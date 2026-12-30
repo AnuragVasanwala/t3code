@@ -1086,8 +1086,16 @@ export const USAGE_LIMITS_COMMAND = {
   description: "Show this provider's usage limits",
 } satisfies ServerProviderSlashCommand;
 
-export function isUsageLimitsCommand(prompt: string): boolean {
-  return prompt.trim().toLowerCase() === "/usage-limits";
+/** `/usage` opens the limits too, except on Claude, which answers it with a report of its own. */
+export function isUsageLimitsCommand(
+  prompt: string,
+  driver: ServerProvider["driver"] | null = null,
+): boolean {
+  const command = prompt.trim().toLowerCase();
+  return (
+    command === "/usage-limits" ||
+    (command === "/usage" && driver !== null && driver !== "claudeAgent")
+  );
 }
 
 // A hub that could not be read may route any driver. An HTTP quota source never lists accounts

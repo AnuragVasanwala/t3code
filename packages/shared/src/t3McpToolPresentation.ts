@@ -28,6 +28,8 @@ export type T3McpToolSummaryAction =
   | "thread-fork"
   | "thread-merge"
   | "thread-search"
+  | "session-ask"
+  | "agent-send"
   | "thread-transfers"
   | "thread-organize"
   | "thread-update"
@@ -419,6 +421,13 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "thread-merge",
   ),
   t3_thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
+  t3_agent_list: tool(["List", "Listing", "Listed", "agents"], "thread-list"),
+  t3_agent_send: tool(["Send", "Sending", "Sent", "a message to an agent"], "agent-send"),
+  t3_session_search: tool(["Search", "Searching", "Searched", "sessions"], "thread-search"),
+  t3_session_ask: tool(
+    ["Ask", "Asking", "Asked", "to give work to another session"],
+    "session-ask",
+  ),
   t3_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   t3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   t3_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),

@@ -3,6 +3,7 @@ import { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   backgroundWorkHoldsCompletion,
+  deriveCurrentActivity,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
   monitorHoldsWakeCompletion,
@@ -15,6 +16,30 @@ describe("backgroundWorkHoldsCompletion", () => {
     ["a subagent", true, [{ taskId: "review", kind: "subagent" }]],
   ] as const)("with %s pending, holds completion: %s", (_case, holds, tasks) => {
     expect(backgroundWorkHoldsCompletion(tasks)).toBe(holds);
+  });
+});
+
+describe("deriveCurrentActivity", () => {
+  const run = { id: "run-1" as never, status: "running" as const };
+  const item = (type: "command_execution" | "assistant_message", ordinal: number) => ({
+    runId: run.id,
+    type,
+    status: "running" as const,
+    ordinal,
+  });
+
+  it("names the newest open item, so a background command does not hide newer text", () => {
+    expect(
+      deriveCurrentActivity({
+        activeRun: run,
+        turnItems: [item("assistant_message", 5), item("command_execution", 2)],
+      }),
+    ).toBe("writing");
+  });
+
+  it("is thinking while the run has nothing open, and nothing once it stops", () => {
+    expect(deriveCurrentActivity({ activeRun: run, turnItems: [] })).toBe("thinking");
+    expect(deriveCurrentActivity({ activeRun: null, turnItems: [] })).toBeNull();
   });
 });
 

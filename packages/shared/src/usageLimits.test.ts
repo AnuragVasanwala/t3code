@@ -17,6 +17,7 @@ import {
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
+  isUsageLimitsCommand,
   paceOf,
   paceRemainingPercent,
   usageLimitDisplayPercent,
@@ -1142,6 +1143,15 @@ describe("pooled account columns", () => {
 });
 
 describe("/usage-limits", () => {
+  it("answers to /usage where the provider has no such command", () => {
+    const claude = ProviderDriverKind.make("claudeAgent");
+    const codex = ProviderDriverKind.make("codex");
+    expect(isUsageLimitsCommand(" /usage ", codex)).toBe(true);
+    expect(isUsageLimitsCommand("/usage", claude)).toBe(false);
+    expect(isUsageLimitsCommand("/usage-limits", claude)).toBe(true);
+    expect(isUsageLimitsCommand("/usage")).toBe(false);
+  });
+
   const limits = { checkedAt: "2026-09-03T11:00:00.000Z", windows: [window] };
   const selected = provider({
     usageLimits: limits,

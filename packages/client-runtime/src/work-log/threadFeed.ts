@@ -596,7 +596,9 @@ function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
     item.type === "secret_request" ||
     item.type === "feedback_request" ||
     item.type === "handoff_request" ||
-    item.type === "link_request"
+    item.type === "link_request" ||
+    item.type === "session_request" ||
+    item.type === "agent_message"
   );
 }
 
@@ -719,6 +721,8 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
     case "secret_request":
       return "lock";
     case "feedback_request":
+    case "session_request":
+    case "agent_message":
       return "message";
     case "handoff_request":
       return "computer";
@@ -802,6 +806,10 @@ function itemSummary(
       return resolve(msg("Feedback for the T3 team"));
     case "handoff_request":
       return resolve(msg("Move this thread"));
+    case "session_request":
+      return resolve(msg("Ask another session"));
+    case "agent_message":
+      return resolve(msg`Message to ${{ title: item.to.title }}`);
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "dynamic_tool": {
@@ -881,6 +889,10 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M, locale?: string)
       return item.reason || null;
     case "feedback_request":
       return item.preview.subject;
+    case "session_request":
+      return item.targets[0]?.title ?? null;
+    case "agent_message":
+      return item.message;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
     case "subagent":
