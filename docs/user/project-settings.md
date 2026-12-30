@@ -21,7 +21,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 
 ## Project icons and multi-repo projects
 
-- **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, T3 Code generates a two-character monogram (or single CJK character) from the project name.
+- **Icons**: In **Settings → Projects**, or with **Change icon…** in a project's sidebar menu, set an icon, emoji, monogram, or image (applies across checkouts). On desktop, an image can also come from a website's favicon; such an image is kept on that device. Without one, T3 Code generates a two-character monogram (or single CJK character) from the project name.
 - **Multiple repositories**: See [Projects with several repositories](./multi-repo-projects.md).
 
 ## Worktree settings

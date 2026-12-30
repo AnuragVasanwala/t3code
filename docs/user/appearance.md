@@ -10,6 +10,14 @@ Customize T3 Code's theme, light/dark appearance, math rendering, motion, and cu
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
   - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
 
+On web and desktop, **Settings → Appearance** also has:
+
+- **VS Code themes:** color themes taken from VS Code (for example Dark Modern, Monokai, Solarized and the high contrast themes), plus **Comfort**, a low-glare pair made for long sessions.
+- **Code contrast:** keeps a theme's syntax colors as they are, or raises them to the WCAG AA or AAA contrast ratio against the code background.
+- **File icons:** the icon set used in file trees and file mentions.
+- **Icon size:** the size of project, thread and profile icons in the sidebar.
+- **Enhanced colors:** draws project icons, folders and tree lines in the project's color, and colors other icons by what they stand for. Off by default.
+
 To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
 
 ## Composer context
