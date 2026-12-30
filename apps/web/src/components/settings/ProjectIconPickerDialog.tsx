@@ -310,12 +310,23 @@ export function ProjectIconPicker({
   onDraftChange,
   preview,
   onEnter,
+  colors = true,
+  extraTab,
 }: {
   readonly draft: ProjectIconDraft;
   readonly savedIcon: string | null;
   readonly onDraftChange: (draft: ProjectIconDraft) => void;
   readonly preview: ReactNode;
   readonly onEnter?: () => void;
+  /** False where the host colors the icon itself, such as a profile with its one color. */
+  readonly colors?: boolean;
+  /** One more icon source in the same row of tabs, such as an image the host keeps. */
+  readonly extraTab?: {
+    readonly label: ReactNode;
+    readonly active: boolean;
+    readonly onActiveChange: (active: boolean) => void;
+    readonly pane: ReactNode;
+  };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -340,16 +351,22 @@ export function ProjectIconPicker({
     onEnter();
   };
   return (
-    <div className="space-y-4">
+    // The icons here are choices, so enhanced colors leave them in the color being picked.
+    <div className="space-y-4" data-own-color>
       {preview}
       <ToggleGroup
         aria-label={gt`Icon type`}
         variant="segmented"
         className="w-full *:flex-1"
-        value={[draft.mode]}
+        value={[extraTab?.active ? "extra" : draft.mode]}
         onValueChange={(next) => {
           const mode = next[0];
+          if (mode === "extra") {
+            extraTab?.onActiveChange(true);
+            return;
+          }
           if (mode === "lucide" || mode === "emoji" || mode === "monogram") {
+            extraTab?.onActiveChange(false);
             onDraftChange({ ...draft, mode });
           }
         }}
@@ -363,75 +380,84 @@ export function ProjectIconPicker({
         <Toggle value="monogram">
           <T>Monogram</T>
         </Toggle>
+        {extraTab ? <Toggle value="extra">{extraTab.label}</Toggle> : null}
       </ToggleGroup>
 
-      {draft.mode !== "emoji" ? (
-        <div>
-          <PickerSectionLabel>
-            <T>Color</T>
-          </PickerSectionLabel>
-          <div className="flex flex-wrap" role="group" aria-label={gt`Icon color`}>
-            {PROJECT_ICON_COLORS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-label={m(option.label)}
-                aria-pressed={draft.color === option.value}
-                className="flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => onDraftChange({ ...draft, color: option.value })}
-              >
-                <span
-                  className={cn(
-                    "size-3.5 rounded-full",
-                    option.swatchClassName,
-                    draft.color === option.value &&
-                      "ring-2 ring-foreground/80 ring-offset-2 ring-offset-popover",
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {draft.mode === "lucide" ? (
-        <LucideIconPane draft={draft} savedIcon={savedIcon} onDraftChange={onDraftChange} />
-      ) : draft.mode === "emoji" ? (
-        <EmojiPane
-          draft={draft}
-          pickedEmoji={pickedEmoji}
-          onDraftChange={onDraftChange}
-          onPickedEmojiChange={setPickedEmoji}
-          onKeyDown={enterKeyDown}
-        />
+      {extraTab?.active ? (
+        extraTab.pane
       ) : (
-        <div className="space-y-1.5">
-          <label
-            htmlFor="project-monogram"
-            className="block text-xs font-medium text-muted-foreground"
-          >
-            <T>Letters</T>
-          </label>
-          <Input
-            id="project-monogram"
-            value={draft.letters}
-            className="w-28"
-            onChange={(event) => onDraftChange({ ...draft, letters: event.currentTarget.value })}
-            onKeyDown={enterKeyDown}
-            aria-describedby="project-monogram-hint"
-            aria-invalid={!validMonogram}
-            autoComplete="off"
-          />
-          <p
-            id="project-monogram-hint"
-            className={cn(
-              "text-xs",
-              validMonogram ? "text-muted-foreground" : "text-destructive-foreground",
-            )}
-          >
-            <T>One or two letters or numbers.</T>
-          </p>
-        </div>
+        <>
+          {colors && draft.mode !== "emoji" ? (
+            <div>
+              <PickerSectionLabel>
+                <T>Color</T>
+              </PickerSectionLabel>
+              <div className="flex flex-wrap" role="group" aria-label={gt`Icon color`}>
+                {PROJECT_ICON_COLORS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-label={m(option.label)}
+                    aria-pressed={draft.color === option.value}
+                    className="flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    onClick={() => onDraftChange({ ...draft, color: option.value })}
+                  >
+                    <span
+                      className={cn(
+                        "size-3.5 rounded-full",
+                        option.swatchClassName,
+                        draft.color === option.value &&
+                          "ring-2 ring-foreground/80 ring-offset-2 ring-offset-popover",
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {draft.mode === "lucide" ? (
+            <LucideIconPane draft={draft} savedIcon={savedIcon} onDraftChange={onDraftChange} />
+          ) : draft.mode === "emoji" ? (
+            <EmojiPane
+              draft={draft}
+              pickedEmoji={pickedEmoji}
+              onDraftChange={onDraftChange}
+              onPickedEmojiChange={setPickedEmoji}
+              onKeyDown={enterKeyDown}
+            />
+          ) : (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="project-monogram"
+                className="block text-xs font-medium text-muted-foreground"
+              >
+                <T>Letters</T>
+              </label>
+              <Input
+                id="project-monogram"
+                value={draft.letters}
+                className="w-28"
+                onChange={(event) =>
+                  onDraftChange({ ...draft, letters: event.currentTarget.value })
+                }
+                onKeyDown={enterKeyDown}
+                aria-describedby="project-monogram-hint"
+                aria-invalid={!validMonogram}
+                autoComplete="off"
+              />
+              <p
+                id="project-monogram-hint"
+                className={cn(
+                  "text-xs",
+                  validMonogram ? "text-muted-foreground" : "text-destructive-foreground",
+                )}
+              >
+                <T>One or two letters or numbers.</T>
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

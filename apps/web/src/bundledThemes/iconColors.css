@@ -1,0 +1,227 @@
+/*
+ * Enhanced colors: an icon takes the color of what it stands for, the same one everywhere in the
+ * app. The theme supplies each color, already moved until it reads on its surfaces.
+ *
+ * Icons for plain actions (arrows, plus, close, copy, search) are left out, since color helps to
+ * find something only while the things around it have none. So are status icons, whose colors
+ * carry a meaning of their own.
+ */
+:root[data-enhanced-colors]
+  svg:not(
+    /* Already colored to say something, such as a pull request's state. */
+    [class*="text-error"],
+    [class*="text-warning"],
+    [class*="text-success"],
+    [class*="text-info"],
+    [class*="text-destructive"],
+    [class*="text-primary"],
+    [class*="text-emerald"],
+    [class*="text-red"],
+    [class*="text-violet"],
+    [class*="text-amber"],
+    [class*="text-sky"],
+    [class*="text-teal"],
+    .text-destructive *,
+    .text-warning *,
+    .text-success *,
+    .text-success-foreground *,
+    .text-info-foreground *,
+    .text-emerald-600 *,
+    .text-red-600 *,
+    .text-violet-600 *,
+    .text-amber-600 *,
+    [data-thread-status] *,
+    /* An icon someone chose keeps the color they chose. */
+    [data-own-color] *,
+    /* On a filled button or badge, only its own text color is sure to read. */
+    .bg-primary *,
+    .bg-destructive *,
+    .text-white *,
+    .text-destructive-foreground *,
+    .text-warning-foreground *,
+    .text-error-foreground *
+  ) {
+  /* Files and folders */
+  &:is(
+    .lucide-archive,
+    .lucide-folder,
+    .lucide-folder-closed,
+    .lucide-folder-code,
+    .lucide-folder-open,
+    .lucide-folder-plus,
+    .lucide-folder-search,
+    .lucide-folder-tree,
+    .lucide-file,
+    .lucide-file-braces,
+    .lucide-file-code-corner,
+    .lucide-file-search,
+    .lucide-file-spreadsheet,
+    .lucide-file-text,
+    .lucide-files,
+    .lucide-panels-top-left,
+    .lucide-hard-drive,
+    .lucide-database,
+    .lucide-package,
+    .lucide-package-open,
+    .lucide-package-plus,
+    .lucide-table-2
+  ) {
+    color: var(--project-accent-blue);
+  }
+
+  /* Git and changes */
+  &:is(
+    .lucide-git-branch,
+    .lucide-git-branch-plus,
+    .lucide-git-commit-horizontal,
+    .lucide-git-fork,
+    .lucide-folder-git,
+    .lucide-folder-git-2,
+    .lucide-file-diff
+  ) {
+    color: var(--project-accent-orange);
+  }
+
+  /* Agents, models and automation */
+  &:is(
+    .lucide-bot,
+    .lucide-brain,
+    .lucide-brain-circuit,
+    .lucide-cpu,
+    .lucide-workflow,
+    .lucide-route,
+    .lucide-split
+  ) {
+    color: var(--project-accent-violet);
+  }
+
+  /* Commands and code */
+  &:is(
+    .lucide-terminal,
+    .lucide-square-terminal,
+    .lucide-code,
+    .lucide-code-xml,
+    .lucide-play,
+    .lucide-flask-conical
+  ) {
+    color: var(--project-accent-green);
+  }
+
+  /* Computers and connections */
+  &:is(
+    .lucide-laptop,
+    .lucide-monitor,
+    .lucide-monitor-smartphone,
+    .lucide-monitor-up,
+    .lucide-smartphone,
+    .lucide-server,
+    .lucide-app-window,
+    .lucide-globe,
+    .lucide-earth,
+    .lucide-cloud,
+    .lucide-cable,
+    .lucide-link,
+    .lucide-link-2,
+    .lucide-plug,
+    .lucide-plug-2,
+    .lucide-radio-tower
+  ) {
+    color: var(--project-accent-teal);
+  }
+
+  /* Access, secrets and marks */
+  &:is(
+    .lucide-key-round,
+    .lucide-lock,
+    .lucide-lock-open,
+    .lucide-shield,
+    .lucide-shield-check,
+    .lucide-shield-off,
+    .lucide-shield-question-mark,
+    .lucide-fingerprint-pattern,
+    .lucide-star,
+    .lucide-lightbulb,
+    .lucide-zap,
+    .lucide-sun
+  ) {
+    color: var(--project-accent-yellow);
+  }
+
+  /* Time and schedules */
+  &:is(
+    .lucide-clock,
+    .lucide-clock-3,
+    .lucide-alarm-clock,
+    .lucide-calendar,
+    .lucide-calendar-arrow-down,
+    .lucide-calendar-arrow-up,
+    .lucide-calendar-clock,
+    .lucide-timer,
+    .lucide-hourglass,
+    .lucide-history
+  ) {
+    color: var(--project-accent-pink);
+  }
+
+  /* Conversations and people */
+  &:is(
+    .lucide-message-circle,
+    .lucide-message-square,
+    .lucide-message-square-dashed,
+    .lucide-message-square-plus,
+    .lucide-message-square-text,
+    .lucide-messages-square,
+    .lucide-square-pen,
+    .lucide-mail,
+    .lucide-send,
+    .lucide-mail-open,
+    .lucide-inbox,
+    .lucide-mic,
+    .lucide-user,
+    .lucide-user-check,
+    .lucide-user-plus,
+    .lucide-user-round,
+    .lucide-users,
+    .lucide-users-round
+  ) {
+    color: var(--project-accent-sky);
+  }
+
+  /* Settings and measurements */
+  &:is(
+    .lucide-settings,
+    .lucide-settings-2,
+    .lucide-sliders-horizontal,
+    .lucide-wrench,
+    .lucide-hammer,
+    .lucide-keyboard,
+    .lucide-gauge,
+    .lucide-activity,
+    .lucide-chart-no-axes-column,
+    .lucide-moon
+  ) {
+    color: var(--project-accent-indigo);
+  }
+
+  /* Looks and media */
+  &:is(
+    .lucide-palette,
+    .lucide-paintbrush,
+    .lucide-image,
+    .lucide-camera,
+    .lucide-film,
+    .lucide-languages,
+    .lucide-tag,
+    .lucide-bookmark,
+    .lucide-snap-shot
+  ) {
+    color: var(--project-accent-fuchsia);
+  }
+  /* On a list these show each item's state; as links to the lists they name the place. */
+  [data-slot="sidebar-footer"] &.lucide-git-pull-request-arrow {
+    color: var(--project-accent-orange);
+  }
+  [data-slot="sidebar-footer"] &.lucide-circle-dot {
+    color: var(--project-accent-green);
+  }
+}

@@ -536,6 +536,24 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
   },
   {
+    id: "sidebar-usage-limits",
+    title: msg("Usage limits in the sidebar"),
+    to: "/settings/general",
+    searchTerms: [msg("quota remaining reset session weekly claude codex gemini cursor overview")],
+  },
+  {
+    id: "sidebar-icon-size",
+    title: msg("Icon size"),
+    to: "/settings/appearance",
+    searchTerms: [msg("sidebar icons larger bigger small project thread profile")],
+  },
+  {
+    id: "enhanced-colors",
+    title: msg("Enhanced colors"),
+    to: "/settings/appearance",
+    searchTerms: [msg("colours vivid icons folder tree project color accent visual")],
+  },
+  {
     id: "project-order",
     title: msg("Project order"),
     to: "/settings/general",
