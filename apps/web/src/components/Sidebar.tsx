@@ -158,6 +158,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useSettledInTree } from "./sidebar/settledInTree";
 import { SidebarOrchestratorEntry } from "./orchestrator/SidebarOrchestratorEntry";
 import { useOrchestratorProjectKeys } from "./orchestrator/useOrchestrator";
+import { useActiveProfileEnvironmentId } from "./profiles/profileView";
 import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
@@ -1047,6 +1048,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const gt = useGT();
   const messages = useMessages();
   const excludedIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const oneProfileShown = useActiveProfileEnvironmentId() !== null;
   const excludedEnvironmentIds = new Set(excludedIds);
   const {
     environments,
@@ -4095,6 +4097,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     <T>Show all projects</T>
                   </button>
                 </>
+              ) : oneProfileShown ? (
+                <T>No threads in this profile yet</T>
               ) : hasEnvironmentFilter ? (
                 <>
                   <span>
