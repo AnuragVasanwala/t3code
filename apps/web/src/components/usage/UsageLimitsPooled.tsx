@@ -44,6 +44,7 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { UsageAccountInfo } from "./UsageAccountInfo";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
@@ -826,6 +827,7 @@ function PoolSection({
           />
           {label}
         </h2>
+        <UsageAccountInfo accounts={pool.accounts} />
         {links.map((link) => (
           <ExternalUsageInfo key={`${link.driver}:${link.url}`} link={link} />
         ))}

@@ -38,6 +38,7 @@ import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { wasBootstrapThreadDeleted, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
 import {
   declinePendingApprovals,
@@ -288,6 +289,7 @@ interface ComposerSendInput {
   readonly resumeCompactionTokens: number | null;
   readonly usageLimitsKey: string | null;
   readonly usageLimitsOffered: boolean;
+  readonly usageLimitsDriver: ServerProvider["driver"] | null;
   readonly openUsageLimits: UsageLimitsPanel["open"];
   readonly clearUsageLimitsFor: UsageLimitsPanel["clearFor"];
   readonly needsLoadBalancing: boolean;
@@ -389,6 +391,7 @@ export function useComposerSend(input: ComposerSendInput) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
+    usageLimitsDriver,
     openUsageLimits,
     clearUsageLimitsFor,
     needsLoadBalancing,
@@ -500,7 +503,9 @@ export function useComposerSend(input: ComposerSendInput) {
       isForkComposerCommand(promptAtSend);
     if (
       (fork ||
-        (usageLimitsOffered && usageLimitsKey !== null && isUsageLimitsCommand(promptAtSend))) &&
+        (usageLimitsOffered &&
+          usageLimitsKey !== null &&
+          isUsageLimitsCommand(promptAtSend, usageLimitsDriver))) &&
       !directAnnotation &&
       !draftHasNonPromptContent(composerDraftTarget) &&
       countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0

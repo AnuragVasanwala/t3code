@@ -3726,6 +3726,7 @@ export default function ChatView(props: ChatViewProps) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
+    usageLimitsDriver: activeProviderStatus?.driver ?? null,
     openUsageLimits,
     clearUsageLimitsFor,
     needsLoadBalancing,

@@ -110,6 +110,7 @@ import { splitTransferredFiles } from "./workspaceFileDrop";
 import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
+  type ReactNode,
   lazy,
   memo,
   Suspense,
@@ -591,6 +592,8 @@ export interface ChatComposerProps {
   activeProjectDefaultModelSelection: ModelSelection | null | undefined;
   activeThreadModelSelection: ModelSelection | null | undefined;
   reportedModelSelection?: ModelSelection | null;
+  /** What the open thread and its provider have used, shown in the footer. */
+  usageMeter?: ReactNode;
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
@@ -804,6 +807,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeProjectDefaultModelSelection,
     activeThreadModelSelection,
     reportedModelSelection,
+    usageMeter,
     activeProjectId,
     projectName,
     compactThreadUnavailable,
@@ -3591,6 +3595,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChat: props.sideChatAvailable === true || (props.sideChatDisabledReason ?? null) !== null,
     usageLimits:
       props.onUsageLimitsCommand !== undefined && !composerDraftHasNonPromptContent(composerDraft),
+    driver: selectedProvider,
     codexFeedback: codexFeedbackOffered,
     fork:
       !isEditingQueuedMessage &&
@@ -5575,6 +5580,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {usageMeter ? <div className="me-1 shrink-0">{usageMeter}</div> : null}
                 {keys.length > 0 ? (
                   <Button
                     type="button"
