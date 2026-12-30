@@ -47,6 +47,17 @@ describe("resolveAddProjectEntry", () => {
       kind: "choose-environment",
     });
   });
+
+  it("goes straight to a requested environment that can take a project", () => {
+    const options = [{ environmentId: local }, { environmentId: remote }];
+    expect(resolveAddProjectEntry(options, local, remote)).toEqual({
+      kind: "choose-source",
+      environmentId: remote,
+    });
+    expect(resolveAddProjectEntry(options, local, EnvironmentId.make("gone"))).toEqual({
+      kind: "choose-environment",
+    });
+  });
 });
 
 const LOCAL_ENVIRONMENT_ID = EnvironmentId.make("environment-local");

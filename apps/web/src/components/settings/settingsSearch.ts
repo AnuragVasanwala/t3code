@@ -24,6 +24,7 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
+  | "/settings/profiles"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -135,6 +136,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/archived": msg({
     context: "noun, settings page of archived threads",
   })`Archive`,
+  "/settings/profiles": msg("Profiles"),
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -157,6 +159,10 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     headingHidden: true,
     paths: [
       "/settings/general",
+      // Profiles need the desktop app; the preload exposes them before this loads.
+      ...(typeof window !== "undefined" && window.desktopBridge?.profiles
+        ? (["/settings/profiles"] as const)
+        : []),
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
@@ -2127,6 +2133,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
+  "/settings/profiles": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([

@@ -10,6 +10,10 @@ import { createContext, type ReactNode, useContext } from "react";
 import { environmentCatalog } from "../../connection/catalog";
 import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
 import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import {
+  useActiveProfileEnvironmentId,
+  useHiddenProfileEnvironmentIds,
+} from "../profiles/profileView";
 import { getProjectFileQueryAtom, optimisticFileAtom } from "../files/projectFilesQueryState";
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import {
@@ -65,7 +69,11 @@ function useMemberProjectFiles(scope: ReturnType<typeof resolveSettingsScope>) {
   );
 }
 
-function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironment: boolean) {
+function useResolvedSettingsScope(
+  rawSearch: SettingsScopeSearch,
+  singleEnvironment: boolean,
+  allProfiles: boolean,
+) {
   const groups = useSettingsProjectGroups();
   const catalogEntries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const { environments: orderedEnvironments } = useEnvironments();
@@ -76,11 +84,20 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   const catalogOrderedEnvironments = [...catalogEntries.keys()]
     .map((id) => environmentById.get(id))
     .filter((environment): environment is EnvironmentPresentation => environment !== undefined);
-  const availableEnvironments =
+  const everyEnvironment =
     catalogOrderedEnvironments.length === orderedEnvironments.length
       ? catalogOrderedEnvironments
       : orderedEnvironments;
-  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  // A profile's settings must not reach another profile, not even through "All environments".
+  const hiddenEnvironmentIds = useHiddenProfileEnvironmentIds();
+  const activeProfileEnvironmentId = useActiveProfileEnvironmentId();
+  const availableEnvironments = allProfiles
+    ? everyEnvironment
+    : everyEnvironment.filter(
+        (environment) => !hiddenEnvironmentIds.has(environment.environmentId),
+      );
+  const hostEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  const localEnvironmentId = (allProfiles ? null : activeProfileEnvironmentId) ?? hostEnvironmentId;
   const m = useMessages();
   const search = singleEnvironment
     ? selectSingleEnvironmentScope(
@@ -107,7 +124,17 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
     targets.find((candidate) => candidate.environmentId === selected.environment?.environmentId) ??
     targets[0] ??
     null;
-  return { scope, groups, search, ...selected, targets, target };
+  const listedGroups = groups;
+  return {
+    scope,
+    groups,
+    listedGroups,
+    search,
+    availableEnvironments,
+    ...selected,
+    targets,
+    target,
+  };
 }
 
 const SettingsScopeContext = createContext<
@@ -126,15 +153,18 @@ export function SettingsScopeProvider({
   children,
   singleEnvironment = false,
   deviceOnly = false,
+  allProfiles = false,
 }: {
   singleEnvironment?: boolean;
   /** The page hides the scope picker, so its client settings save for this device. */
   deviceOnly?: boolean;
+  /** The page applies to every desktop profile, not only the one the window shows. */
+  allProfiles?: boolean;
   search: SettingsScopeSearch;
   onChange: (next: SettingsScopeSearch) => void;
   children: ReactNode;
 }) {
-  const resolved = useResolvedSettingsScope(search, singleEnvironment);
+  const resolved = useResolvedSettingsScope(search, singleEnvironment, allProfiles);
   const value = { ...resolved, singleEnvironment, deviceOnly, selectScope: onChange };
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
 }

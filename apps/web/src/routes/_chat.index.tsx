@@ -29,6 +29,7 @@ import {
   usePrimaryEnvironment,
 } from "../state/environments";
 import { expectsPrimaryEnvironment, useEnvironmentShellHasSnapshot } from "../state/shell";
+import { useUiStateStore } from "../uiStateStore";
 
 const PRIMARY_STARTUP_TIMEOUT_MS = 5_000;
 
@@ -45,7 +46,13 @@ function ChatIndexRouteView() {
 }
 
 function IndexDraftLanding() {
-  const projects = useProjects();
+  // The saved filter is known before the profiles' backends connect.
+  const hiddenEnvironmentIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const projects = useProjects().filter(
+    (project) =>
+      window.desktopBridge?.profiles === undefined ||
+      !hiddenEnvironmentIds.includes(project.environmentId),
+  );
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const primary = usePrimaryEnvironment();

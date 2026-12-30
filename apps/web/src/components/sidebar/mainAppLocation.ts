@@ -146,6 +146,15 @@ export function getAppModalReturnThreadTarget() {
   return appModalReturnLocations.at(-1)?.threadTarget ?? null;
 }
 
+/** Settings closes to the home page instead of the page it opened over. */
+export function returnAppModalToHome() {
+  mainAppHref = "/";
+  const last = appModalReturnLocations.pop();
+  if (last !== undefined) {
+    appModalReturnLocations.push({ ...last, href: "/", isHistoryEntry: false, threadTarget: null });
+  }
+}
+
 export function useNavigateToMainApp() {
   const navigate = useNavigate();
   return () => navigate({ href: mainAppHref ?? "/" });

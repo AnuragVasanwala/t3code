@@ -7,13 +7,16 @@ import { FolderPlusIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 
-import { useOpenLocalWorkspace } from "../../hooks/useOpenLocalWorkspace";
 import { randomUUID } from "../../lib/utils";
 import { resolveLocalFilePath } from "../chat/folderDrop";
 import { splitTransferredFiles } from "../chat/workspaceFileDrop";
+import { ProfileGlyph, useProfileName } from "../profiles/ProfileGlyph";
+import { useProfileView } from "../profiles/profileView";
+import { useOpenProfileWorkspace } from "../profiles/useOpenProfileWorkspace";
 import { setFileDragActive } from "../Sidebar.logic";
 import { toastManager } from "../ui/toast";
 import { stackedThreadToast } from "../ui/toastHelpers";
+import { FolderProfileDialog, type ProfileWorkspace } from "./FolderProfileDialog";
 
 const isActivationPlatform = Schema.is(DesktopAppActivationPlatform);
 
@@ -34,11 +37,19 @@ function isFileDrag(event: DragEvent) {
 export function SidebarFolderDrop(props: { children: ReactNode }) {
   const gt = useGT();
   const [isActive, setIsActive] = useState(false);
-  const openLocalWorkspace = useOpenLocalWorkspace();
+  const { enabled, shown } = useProfileView();
+  const nameOf = useProfileName();
+  const profiles = enabled ? shown : [];
+  const onlyProfile = profiles.length === 1 ? profiles[0]! : null;
+  const shownWorkspace = useOpenProfileWorkspace(onlyProfile);
+  const [foldersToPlace, setFoldersToPlace] = useState<readonly File[]>([]);
   const bridge = window.desktopBridge;
   const setActive = (active: boolean) => setFileDragActive(setIsActive, active);
 
-  const addFolders = async (folders: File[]) => {
+  const addFolders = async (
+    folders: readonly File[],
+    openLocalWorkspace: ProfileWorkspace = shownWorkspace,
+  ) => {
     if (bridge === undefined) {
       toastManager.add(
         stackedThreadToast({
@@ -111,7 +122,10 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
         event.preventDefault();
         setActive(false);
         const { files, folders } = splitTransferredFiles(event.dataTransfer);
-        if (folders.length > 0) void addFolders(folders);
+        if (folders.length > 0) {
+          if (bridge !== undefined && profiles.length > 1) setFoldersToPlace(folders);
+          else void addFolders(folders);
+        }
         if (files.length > 0 && !claimedByRow) {
           toastManager.add(
             stackedThreadToast({
@@ -129,11 +143,28 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
           aria-hidden
           className="pointer-events-none absolute inset-1.5 z-30 flex flex-col items-center justify-center gap-2 rounded-lg px-4 text-center bg-sidebar/90 text-sm text-sidebar-foreground ring-1 ring-inset ring-primary/70"
         >
-          <FolderPlusIcon className="size-5 text-sidebar-muted-foreground" />
+          {onlyProfile ? (
+            <ProfileGlyph view={onlyProfile} />
+          ) : (
+            <FolderPlusIcon className="size-5 text-sidebar-muted-foreground" />
+          )}
           {bridge === undefined
             ? gt`Dropping folders needs the desktop app`
-            : gt`Drop folders to add projects`}
+            : onlyProfile
+              ? gt`Drop folders to add projects to ${{ profile: nameOf(onlyProfile) }}`
+              : gt`Drop folders to add projects`}
         </div>
+      ) : null}
+      {foldersToPlace.length > 0 ? (
+        <FolderProfileDialog
+          folders={foldersToPlace}
+          profiles={profiles}
+          onChoose={(workspace) => {
+            setFoldersToPlace([]);
+            void addFolders(foldersToPlace, workspace);
+          }}
+          onClose={() => setFoldersToPlace([])}
+        />
       ) : null}
     </div>
   );
